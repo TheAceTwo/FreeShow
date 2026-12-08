@@ -13,6 +13,7 @@ import { activeProject, categories, overlayCategories, overlays, shows, showsCac
 import { send } from "../../utils/request"
 import { save } from "../../utils/save"
 import { createScoreboard, type ScoreboardTemplate } from "../drawer/scoreboard/scoreboard"
+import { createTicker, createTickerFromImage } from "../drawer/scoreboard/ticker"
 import { clone } from "../helpers/array"
 import { history } from "../helpers/history"
 import { getFirstActiveOutput, getOutputResolution } from "../helpers/output"
@@ -262,6 +263,13 @@ export async function designCreateScoreboard(data: { path: string; template?: Sc
     await createScoreboard(data.path, data.template || "basic", data.name || "")
     const id = Object.keys(get(overlays)).find((key) => !before.includes(key))
     return { ok: !!id, id, error: id ? undefined : "Could not create scoreboard" }
+}
+
+// TICKER
+
+export async function designCreateTicker(data: { url?: string; name?: string; image?: string }): Promise<Result> {
+    const id = data.image ? await createTickerFromImage(data.image, data.url || "", data.name || "") : createTicker(data.url || "", data.name || "")
+    return { ok: !!id, id }
 }
 
 // PREVIEW

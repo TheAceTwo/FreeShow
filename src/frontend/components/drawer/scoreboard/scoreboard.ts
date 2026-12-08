@@ -35,6 +35,14 @@ function updateScoreboard(overlayId: string, updater: (overlay: Overlay & { scor
     })
 }
 
+/** order of the control boxes on the Macros page (empty list = default order) */
+export function setMacroOrder(overlayId: string, order: string[]) {
+    updateScoreboard(overlayId, (overlay) => {
+        if (order.length) overlay.scoreboard.macroOrder = order
+        else delete overlay.scoreboard.macroOrder
+    })
+}
+
 /** change the camera reader (OCR) settings of a scoreboard */
 export function updateOcrConfig(overlayId: string, updater: (config: ScoreboardOcrConfig) => void) {
     updateScoreboard(overlayId, (overlay) => {
@@ -102,11 +110,13 @@ function createTextItem(token: string, box: Box, fontSize: number, align = "cent
         type: "text",
         style: `left:${Math.round(box.x)}px;top:${Math.round(box.y)}px;width:${Math.round(box.width)}px;height:${Math.round(box.height)}px;`,
         align: "",
-        lines: [{ align: `text-align: ${align};`, text: [{ style: `font-size:${Math.max(10, Math.round(fontSize))}px;font-weight:bold;color:#FFFFFF;`, value: token }] }]
+        // values change during the game (e.g. a 3 digit score), so shrink to fit instead of wrapping
+        textFit: "shrinkToFit",
+        lines: [{ align: `text-align: ${align};`, text: [{ style: `font-size:${Math.max(10, Math.round(fontSize))}px;font-weight:bold;color:#FFFFFF;white-space:nowrap;`, value: token }] }]
     } as Item
 }
 
-function getImageSize(path: string): Promise<{ width: number; height: number } | null> {
+export function getImageSize(path: string): Promise<{ width: number; height: number } | null> {
     return new Promise((resolve) => {
         const img = new Image()
         img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight })
@@ -116,7 +126,7 @@ function getImageSize(path: string): Promise<{ width: number; height: number } |
 }
 
 // output size in pixels (getResolution only gives the aspect ratio when the output style has no resolution set)
-function getCanvasSize() {
+export function getCanvasSize() {
     return getOutputResolution(getFirstActiveOutput()?.id || "")
 }
 

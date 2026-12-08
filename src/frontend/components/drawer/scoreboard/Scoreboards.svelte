@@ -24,7 +24,7 @@
     import Center from "../../system/Center.svelte"
     import ScoreboardOcr from "./ocr/ScoreboardOcr.svelte"
     import TickerPanel from "./TickerPanel.svelte"
-    import { createTicker, getTickers } from "./ticker"
+    import { createTicker, createTickerFromImage, getTickers } from "./ticker"
     import { addField, changeNumber, createScoreboard, deleteScoreboard, getNumberValue, getScoreboards, getTimerLength, getTimerText, isScoreboardShowing, isTimerRunning, moveField, removeField, renameField, resetScoreboard, setBackground, setFieldButtons, setFieldGroup, setFieldPresets, setNumber, setScoreboardOutput, setText, setTimerLength, setToggle, isToggleOn, timerAction, toggleScoreboard } from "./scoreboard"
 
     export let searchValue = ""
@@ -54,19 +54,20 @@
 
     // pick a background image for a new scoreboard
     const PICK_ID = "scoreboard_new_" + uid()
-    let pickTemplate: ScoreboardTemplate = "basic"
-    function pickNewBackground(template: ScoreboardTemplate) {
+    let pickTemplate: ScoreboardTemplate | "ticker" = "basic"
+    function pickNewBackground(template: ScoreboardTemplate | "ticker") {
         pickTemplate = template
         sendMain(Main.OPEN_FILE, { channel: "MEDIA", id: PICK_ID, filter: imageFilter, multiple: false })
     }
-    const listenerId = receiveToMain(ToMain.OPEN_FILE2, (data) => {
+    const listenerId = receiveToMain(ToMain.OPEN_FILE2, async (data) => {
         if (data.id !== PICK_ID || data.channel !== "MEDIA" || !data.files?.length) return
-        newScoreboard(data.files[0])
+        if (pickTemplate === "ticker") activeId = await createTickerFromImage(data.files[0])
+        else newScoreboard(data.files[0])
     })
     onDestroy(() => destroyMain(listenerId))
 
     async function newScoreboard(path: string) {
-        if (!path) return
+        if (!path || pickTemplate === "ticker") return
         activeId = await createScoreboard(path, pickTemplate)
         editing = true
     }
@@ -307,6 +308,10 @@
     <div class="divider" />
     <MaterialButton icon="scrolling" title="scoreboard.new_ticker_tip" on:click={newTicker}>
         {#if !$labelsDisabled}<T id="scoreboard.ticker" />{/if}
+    </MaterialButton>
+    <div class="divider" />
+    <MaterialButton icon="image" title="scoreboard.new_ticker_image_tip" on:click={() => pickNewBackground("ticker")}>
+        {#if !$labelsDisabled}<T id="scoreboard.ticker_from_image" />{/if}
     </MaterialButton>
 </FloatingInputs>
 

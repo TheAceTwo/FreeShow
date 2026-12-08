@@ -91,7 +91,7 @@ import {
     updateVolumeValues,
     videoSeekTo
 } from "./apiHelper"
-import { designCreate, designCreateScoreboard, designCreateShow, designDelete, designGet, designGetShow, designList, designPreview, designSave, designSetFeed, designSetSlide, designUpdate } from "./apiDesign"
+import { designCreate, designCreateScoreboard, designCreateShow, designCreateTicker, designDelete, designGet, designGetShow, designList, designPreview, designSave, designSetFeed, designSetSlide, designUpdate } from "./apiDesign"
 import { oscToAPI } from "./apiOSC"
 import { emitData } from "./emitters"
 import { sendRestCommandSync } from "./rest"
@@ -453,6 +453,7 @@ export const API_ACTIONS = {
     design_get_show: (data: any) => designGetShow(data),
     design_set_slide: (data: any) => designSetSlide(data),
     design_create_scoreboard: (data: any) => designCreateScoreboard(data),
+    design_create_ticker: (data: any) => designCreateTicker(data),
     design_preview: (data: any) => designPreview(data),
     design_save: () => designSave(),
     design_set_feed: (data: any) => designSetFeed(data)

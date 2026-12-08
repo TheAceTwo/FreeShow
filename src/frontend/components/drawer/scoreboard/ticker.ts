@@ -4,7 +4,7 @@ import type { Item, Line, Overlay } from "../../../../types/Show"
 import { overlays, special } from "../../../stores"
 import { translateText } from "../../../utils/language"
 import { getVariableNameId } from "../../helpers/showActions"
-import { hideScoreboard } from "./scoreboard"
+import { getCanvasSize, getImageSize, hideScoreboard } from "./scoreboard"
 
 // A ticker (score crawler) is an overlay with a scrolling text item showing a feed ({rss_name}).
 // Any overlay like that is listed as a ticker, so tickers made in the overlay editor or through the API show up too.
@@ -114,10 +114,111 @@ export function setTickerLabel(overlayId: string, label: string) {
     })
 }
 
+// BACKGROUND IMAGE
+
+interface Box {
+    x: number
+    y: number
+    width: number
+    height: number
+}
+
+function boxStyle(box: Box) {
+    return `left:${Math.round(box.x)}px;top:${Math.round(box.y)}px;width:${Math.round(box.width)}px;height:${Math.round(box.height)}px;`
+}
+
+/** where a ticker image goes on the output, and where the scrolling text goes inside it */
+async function getImageLayout(path: string): Promise<{ image: Box; text: Box }> {
+    const canvas = getCanvasSize()
+    const size = await getImageSize(path)
+
+    let image: Box
+    let text: Box
+    const imageRatio = size?.width && size?.height ? size.width / size.height : 0
+    const outputRatio = canvas.width / canvas.height
+
+    if (!imageRatio || Math.abs(imageRatio - outputRatio) < 0.02) {
+        // full frame graphic: we can't know where the bar is drawn, assume the bottom band
+        image = { x: 0, y: 0, width: canvas.width, height: canvas.height }
+        text = { x: canvas.width * 0.125, y: canvas.height * 0.944, width: canvas.width * 0.875, height: canvas.height * 0.047 }
+    } else {
+        // a bar graphic: full output width (or its own size if narrower), along the very bottom
+        const scale = Math.min(canvas.width / size!.width, (canvas.height * 0.3) / size!.height)
+        const width = Math.round(size!.width * scale)
+        const height = Math.round(size!.height * scale)
+        image = { x: Math.round((canvas.width - width) / 2), y: canvas.height - height, width, height }
+        // keep the text off the left/right edges, where bar graphics usually have a logo or label
+        text = { x: image.x + width * 0.13, y: image.y + height * 0.1, width: width * 0.85, height: height * 0.8 }
+    }
+
+    return { image, text }
+}
+
+function getMediaItem(overlay: Overlay) {
+    return overlay.items.find((item) => item.type === "media")
+}
+export function getTickerBackground(overlay: Overlay) {
+    return getMediaItem(overlay)?.src || ""
+}
+
+/** the plain colored bar of a ticker made without an image */
+function isPlainBar(item: Item) {
+    return (item.type || "text") === "text" && !item.scrolling && !itemText(item).trim() && /background/.test(item.style || "")
+}
+
+/** set (or with an empty path, remove) the ticker's background image */
+export async function setTickerBackground(overlayId: string, path: string) {
+    const overlay = get(overlays)[overlayId]
+    if (!isTicker(overlay)) return
+
+    if (!path) {
+        updateTicker(overlayId, (a) => (a.items = a.items.filter((item) => item.type !== "media")))
+        return
+    }
+
+    // keep the current position when replacing an image
+    if (getMediaItem(overlay)) {
+        updateTicker(overlayId, (a) => (getMediaItem(a)!.src = path))
+        return
+    }
+
+    const layout = await getImageLayout(path)
+    updateTicker(overlayId, (a) => {
+        // the image replaces the plain bar and goes behind everything
+        a.items = a.items.filter((item) => !isPlainBar(item))
+        a.items.unshift({ type: "media", src: path, fit: "fill", style: boxStyle(layout.image) } as Item)
+
+        // fit the scrolling text inside the image
+        const crawl = getCrawlItem(a)
+        if (crawl) {
+            crawl.style = boxStyle(layout.text)
+            const text = crawl.lines?.[0]?.text?.[0]
+            if (text) text.style = setFontSize(text.style || "", layout.text.height * 0.62)
+        }
+    })
+}
+
+function setFontSize(style: string, size: number) {
+    const fontSize = `font-size:${Math.max(12, Math.round(size))}px;`
+    return /font-size:[^;]*;?/.test(style) ? style.replace(/font-size:[^;]*;?/, fontSize) : fontSize + style
+}
+
 // CREATE
 
 function textLine(value: string, style: string, align = "left"): Line {
     return { align: `text-align: ${align};`, text: [{ value, style }] }
+}
+
+/** create a ticker on top of a background image (a bar graphic, or a full frame graphic) */
+export async function createTickerFromImage(path: string, url = "", name = "") {
+    const overlayId = createTicker(url, name)
+    // an image ticker has the label drawn in the image, so drop the generated label
+    updateTicker(overlayId, (a) => {
+        const label = getLabelItem(a)
+        a.items = a.items.filter((item) => item !== label)
+    })
+    await setTickerBackground(overlayId, path)
+    return overlayId
 }
 
 /** create a new ticker overlay along the bottom of the output, with its own feed */

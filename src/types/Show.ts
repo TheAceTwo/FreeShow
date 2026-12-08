@@ -573,6 +573,7 @@ export interface ScoreboardData {
     fields: ScoreboardField[]
     outputId?: string // output to show the scoreboard on ("" = all active outputs)
     ocr?: ScoreboardOcrConfig // read values from a camera pointed at a real scoreboard
+    macroOrder?: string[] // order of the control boxes on the Macros page (box keys)
 }
 
 // "number": digits → score, "clock": digits → timer, "text": raw reading (e.g. period), "light": lit/unlit → indicator

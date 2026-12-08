@@ -11,7 +11,8 @@
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
     import { isScoreboardShowing, toggleScoreboard } from "./scoreboard"
-    import { deleteTicker, getTickerFeed, getTickerLabel, getTickerSpeed, setTickerFeed, setTickerLabel, setTickerSpeed, type TickerOverlay } from "./ticker"
+    import MaterialFilePicker from "../../inputs/MaterialFilePicker.svelte"
+    import { deleteTicker, getTickerBackground, getTickerFeed, getTickerLabel, getTickerSpeed, setTickerBackground, setTickerFeed, setTickerLabel, setTickerSpeed, type TickerOverlay } from "./ticker"
 
     export let ticker: TickerOverlay
 
@@ -22,6 +23,9 @@
     $: feed = getTickerFeed(ticker, $special)
     $: speed = getTickerSpeed(ticker)
     $: label = getTickerLabel(ticker)
+    $: background = getTickerBackground(ticker)
+
+    const imageFilter = { name: "Image", extensions: ["png", "webp", "jpg", "jpeg", "gif", "svg"] }
 
     const intervals = ["0.5", "1", "2", "5", "10", "15", "30", "60"]
     $: intervalOptions = intervals.map((value) => ({ label: `${value} ${translateText("scoreboard.ticker_minutes")}`, value }))
@@ -65,6 +69,12 @@
     </div>
 
     <div class="setup">
+        <div class="row">
+            <MaterialFilePicker label="scoreboard.ticker_background" value={background} filter={imageFilter} icon="image" on:change={(e) => setTickerBackground(ticker.id, e.detail)} />
+            {#if background}
+                <MaterialButton icon="close" title="scoreboard.ticker_background_remove" on:click={() => setTickerBackground(ticker.id, "")} />
+            {/if}
+        </div>
         {#if feed}
             <MaterialTextInput label="scoreboard.ticker_feed" title="scoreboard.ticker_feed_tip" value={feed.url} on:change={(e) => setTickerFeed(ticker.id, { url: e.detail.trim() })} />
             <div class="row">
