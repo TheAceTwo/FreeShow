@@ -73,7 +73,7 @@ export function getFieldToken(field: ScoreboardField) {
 // CREATE
 
 type Box = { x: number; y: number; width: number; height: number }
-export type ScoreboardTemplate = "basic" | "football"
+export type ScoreboardTemplate = "basic" | "football" | "basketball"
 export interface FieldOptions {
     box?: Box
     fontSize?: number
@@ -160,6 +160,7 @@ export async function createScoreboard(backgroundPath: string, template: Scorebo
     })
 
     if (template === "football") addFootballFields(overlayId, layout.area)
+    else if (template === "basketball") addBasketballFields(overlayId, layout.area)
     else addBasicFields(overlayId, layout.area)
 
     return overlayId
@@ -204,6 +205,32 @@ function addFootballFields(overlayId: string, area: Box) {
     addField(overlayId, "text", translateText("scoreboard.down"), { box: relative(area, 0.42, 0.0, 0.16, 0.33), fontSize: small, text: DOWNS[0], presets: DOWNS })
     addField(overlayId, "timer", translateText("scoreboard.clock"), { box: relative(area, 0.42, 0.33, 0.16, 0.4), fontSize: h * 0.32, timerSeconds: 12 * 60 })
     addField(overlayId, "text", translateText("scoreboard.period"), { box: relative(area, 0.42, 0.74, 0.16, 0.26), fontSize: small * 0.75, text: QUARTERS[0], presets: QUARTERS })
+}
+
+const BASKETBALL_PERIODS = ["1st", "2nd", "Half", "3rd", "4th", "OT", "2OT", "Final"]
+const BASKETBALL_TIMEOUTS = ["▬ ▬ ▬ ▬ ▬", "▬ ▬ ▬ ▬", "▬ ▬ ▬", "▬ ▬", "▬", ""]
+
+// [home name/fouls/bonus | score] [period / clock / shot clock] [score | away name/fouls/bonus]
+function addBasketballFields(overlayId: string, area: Box) {
+    const h = area.height
+    const small = h * 0.26
+    const sides: [string, (x: number, y: number, w: number, hh: number) => Box, "left" | "right"][] = [
+        [translateText("scoreboard.home"), (x, y, w, hh) => relative(area, x, y, w, hh), "left"],
+        [translateText("scoreboard.away"), (x, y, w, hh) => mirrored(area, x, y, w, hh), "right"]
+    ]
+
+    sides.forEach(([side, box, align]) => {
+        addField(overlayId, "text", `${side} ${translateText("scoreboard.team")}`, { box: box(0.01, 0.02, 0.22, 0.4), fontSize: small, align, text: side.toUpperCase() })
+        addField(overlayId, "toggle", `${side} ${translateText("scoreboard.bonus")}`, { box: box(0.01, 0.5, 0.11, 0.42), fontSize: small * 0.8, text: "BONUS" })
+        addField(overlayId, "number", `${side} ${translateText("scoreboard.fouls")}`, { box: box(0.13, 0.5, 0.08, 0.42), fontSize: small })
+        addField(overlayId, "toggle", `${side} ${translateText("scoreboard.possession")}`, { box: box(0.23, 0.02, 0.05, 0.4), fontSize: small, text: "●", group: "possession", enabled: side === translateText("scoreboard.home") })
+        addField(overlayId, "text", `${side} ${translateText("scoreboard.timeouts")}`, { box: box(0.21, 0.55, 0.09, 0.4), fontSize: small * 0.6, text: BASKETBALL_TIMEOUTS[0], presets: BASKETBALL_TIMEOUTS })
+        addField(overlayId, "number", `${side} ${translateText("scoreboard.score")}`, { box: box(0.3, 0.05, 0.12, 0.9), fontSize: h * 0.68, buttons: [1, 2, 3] })
+    })
+
+    addField(overlayId, "text", translateText("scoreboard.period"), { box: relative(area, 0.42, 0.0, 0.16, 0.3), fontSize: small * 0.85, text: BASKETBALL_PERIODS[0], presets: BASKETBALL_PERIODS })
+    addField(overlayId, "timer", translateText("scoreboard.clock"), { box: relative(area, 0.42, 0.3, 0.16, 0.42), fontSize: h * 0.34, timerSeconds: 8 * 60 })
+    addField(overlayId, "timer", translateText("scoreboard.shot_clock"), { box: relative(area, 0.42, 0.72, 0.16, 0.28), fontSize: small * 0.85, timerSeconds: 30 })
 }
 
 /** add a field (with its variable/timer and text item) to a scoreboard */

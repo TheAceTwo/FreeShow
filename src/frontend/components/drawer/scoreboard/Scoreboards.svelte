@@ -265,6 +265,10 @@
     <MaterialButton icon="game" title="scoreboard.new_football_tip" on:click={() => pickNewBackground("football")}>
         {#if !$labelsDisabled}<T id="scoreboard.football" />{/if}
     </MaterialButton>
+    <div class="divider" />
+    <MaterialButton icon="game" title="scoreboard.new_basketball_tip" on:click={() => pickNewBackground("basketball")}>
+        {#if !$labelsDisabled}<T id="scoreboard.basketball" />{/if}
+    </MaterialButton>
 </FloatingInputs>
 
 <style>
