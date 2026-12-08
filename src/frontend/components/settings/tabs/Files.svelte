@@ -32,6 +32,7 @@
 
     const autosaveList = [
         { value: "never", label: translateText("settings.never") },
+        { value: "always", label: translateText("settings.autosave_always") },
         { value: "2min", label: translateText("2 settings.minutes") },
         { value: "5min", label: translateText("5 settings.minutes") },
         { value: "10min", label: translateText("10 settings.minutes") },
@@ -97,7 +98,7 @@
 
         // autosave
         const as = $autosave || "15min"
-        if (previousAutosave && as !== "never") {
+        if (previousAutosave && convertAutosave[as]) {
             const saveInterval = convertAutosave[as]
             nextAutosave = now - previousAutosave - saveInterval
         } else {

@@ -1387,6 +1387,7 @@
         "other": "Other",
         "language": "Language",
         "autosave": "Autosave",
+        "autosave_always": "Always (after each edit)",
         "never": "Never",
         "minutes": "minutes",
         "use24hClock": "Use 24-hour clock",

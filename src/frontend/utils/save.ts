@@ -117,7 +117,7 @@ import {
 } from "../stores"
 import type { SaveActions, SaveData, SaveList, SaveListSettings, SaveListSyncedSettings } from "./../../types/Save"
 import { isSyncing, socketDisconnect, syncWithCloud } from "./cloudSync"
-import { newToast, setStatus, startAutosave } from "./common"
+import { autosaveOnChange, newToast, setStatus, startAutosave } from "./common"
 import { syncDrive } from "./drive"
 import { autoDisableRemoteController, stopRemoteController } from "./remoteController"
 
@@ -329,6 +329,9 @@ export async function saveComplete({ closeWhenFinished, customTriggers }: { clos
     }
 
     // cloud sync (only when autosaving or closing)
+    // "always" autosave saves after each edit, cloud sync is left to the app closing
+    if (customTriggers?.changeSave && !closeWhenFinished) return
+
     if ((customTriggers?.autosave || closeWhenFinished) && (get(providerConnections).churchApps || get(cloudSyncData).enabled || !get(driveData)?.mainFolderId)) {
         if (closeWhenFinished) {
             alertMessage.set("actions.closing")
@@ -417,6 +420,7 @@ export function unsavedUpdater() {
             if (!initialized) return
 
             saved.set(false)
+            autosaveOnChange()
             if (id === "deletedShows" || id === "renamedShows") {
                 setTimeout(() => saved.set(false))
             }

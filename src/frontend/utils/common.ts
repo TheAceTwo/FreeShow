@@ -6,7 +6,7 @@ import { removeDuplicates } from "../components/helpers/array"
 import { getContrast } from "../components/helpers/color"
 import { getActiveOutputs, toggleOutputs } from "../components/helpers/output"
 import { sendMain } from "../IPC/main"
-import { activePopup, activeTriggerFunction, autosave, currentWindow, disabledServers, drawer, errorHasOccurred, focusedArea, os, outputs, quickSearchActive, resized, serverData, statusIndicator, theme, themes, toastMessages, version } from "../stores"
+import { activePage, activePopup, activeTriggerFunction, autosave, currentWindow, disabledServers, drawer, errorHasOccurred, focusedArea, os, outputs, quickSearchActive, resized, saved, serverData, statusIndicator, theme, themes, toastMessages, version } from "../stores"
 import { convertAutosave } from "../values/autosave"
 import { send } from "./request"
 import { save } from "./save"
@@ -117,6 +117,7 @@ export let previousAutosave = 0
 export function startAutosave() {
     if (!isMainWindow()) return
     if (autosaveTimeout) clearTimeout(autosaveTimeout)
+    initChangeAutosave()
 
     const as = get(autosave) || "15min"
     const saveInterval = convertAutosave[as]
@@ -131,6 +132,65 @@ export function startAutosave() {
         if (skip) startAutosave()
         else save(false, { autosave: true })
     }, saveInterval)
+}
+
+// "always" autosave: save when an edit is finished
+// (leaving a text field, leaving the edit page, or shortly after a one-click change)
+const CHANGE_SAVE_DELAY = 1000
+let changeSaveTimeout: NodeJS.Timeout | null = null
+let changeAutosaveInitialized = false
+
+function isAlwaysAutosave() {
+    return get(autosave) === "always"
+}
+
+function isTyping() {
+    const element = document.activeElement as HTMLElement | null
+    if (!element) return false
+    return element.tagName === "INPUT" || element.tagName === "TEXTAREA" || element.isContentEditable
+}
+
+function saveFinishedEdit() {
+    if (!isAlwaysAutosave() || get(saved)) return
+    if (get(activePopup) === "initialize" || get(activePopup) === "cloud_method") return
+    save(false, { autosave: true, changeSave: true })
+}
+
+/** called on every unsaved change */
+export function autosaveOnChange() {
+    if (!isMainWindow() || !isAlwaysAutosave()) return
+
+    if (changeSaveTimeout) clearTimeout(changeSaveTimeout)
+    changeSaveTimeout = setTimeout(() => {
+        changeSaveTimeout = null
+        // still editing: wait until the text field or the edit page is left
+        if (isTyping() || get(activePage) === "edit") return
+        saveFinishedEdit()
+    }, CHANGE_SAVE_DELAY)
+}
+
+function initChangeAutosave() {
+    if (changeAutosaveInitialized) return
+    changeAutosaveInitialized = true
+
+    // left a text field
+    document.addEventListener("focusout", (e) => {
+        const target = e.target as HTMLElement | null
+        if (!isAlwaysAutosave() || !target) return
+        if (target.tagName !== "INPUT" && target.tagName !== "TEXTAREA" && !target.isContentEditable) return
+
+        // let the input "change" event update the stores first
+        setTimeout(() => {
+            if (!isTyping() && get(activePage) !== "edit") saveFinishedEdit()
+        }, 300)
+    })
+
+    // left the edit page
+    let previousPage = get(activePage)
+    activePage.subscribe((page) => {
+        if (previousPage === "edit" && page !== "edit") setTimeout(saveFinishedEdit, 300)
+        previousPage = page
+    })
 }
 
 // error logger
