@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy, onMount } from "svelte"
     import { uid } from "uid"
-    import type { ScoreboardFieldType, ScoreboardOcrFormat, ScoreboardOcrRegion } from "../../../../../types/Show"
+    import type { ScoreboardFieldType, ScoreboardOcrFormat, ScoreboardOcrProfile, ScoreboardOcrRegion } from "../../../../../types/Show"
     import { cameraManager, type CameraData } from "../../../../media/cameraManager"
     import { translateText } from "../../../../utils/language"
     import T from "../../../helpers/T.svelte"
@@ -56,7 +56,7 @@
     function update(updater: Parameters<typeof updateOcrConfig>[1]) {
         updateOcrConfig(overlayId, updater)
     }
-    function updateProfile(updater: (regions: ScoreboardOcrRegion[], profile: NonNullable<typeof profile>) => void) {
+    function updateProfile(updater: (regions: ScoreboardOcrRegion[], profile: ScoreboardOcrProfile) => void) {
         update((c) => {
             const current = getActiveProfile(c)
             if (current) updater(current.regions, current)

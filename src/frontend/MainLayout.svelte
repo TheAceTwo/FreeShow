@@ -51,6 +51,8 @@
                     <DrawTabs />
                 {:else if page === "settings"}
                     <SettingsTabs />
+                {:else if page === "macros"}
+                    <LazyLoad component={() => import("./components/macros/MacrosList.svelte")} show={page === "macros"} />
                 {/if}
             </div>
         </Resizeable>
@@ -70,6 +72,8 @@
                 <LazyLoad component={() => import("./components/settings/Settings.svelte")} show={page === "settings"} />
             {:else if page === "stage"}
                 <LazyLoad component={() => import("./components/stage/StageLayout.svelte")} show={page === "stage"} />
+            {:else if page === "macros"}
+                <LazyLoad component={() => import("./components/macros/Macros.svelte")} show={page === "macros"} />
             {/if}
         </div>
 

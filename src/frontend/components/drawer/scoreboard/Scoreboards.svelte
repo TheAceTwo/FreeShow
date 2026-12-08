@@ -23,6 +23,8 @@
     import Zoomed from "../../slide/Zoomed.svelte"
     import Center from "../../system/Center.svelte"
     import ScoreboardOcr from "./ocr/ScoreboardOcr.svelte"
+    import TickerPanel from "./TickerPanel.svelte"
+    import { createTicker, getTickers } from "./ticker"
     import { addField, changeNumber, createScoreboard, deleteScoreboard, getNumberValue, getScoreboards, getTimerLength, getTimerText, isScoreboardShowing, isTimerRunning, moveField, removeField, renameField, resetScoreboard, setBackground, setFieldButtons, setFieldGroup, setFieldPresets, setNumber, setScoreboardOutput, setText, setTimerLength, setToggle, isToggleOn, timerAction, toggleScoreboard } from "./scoreboard"
 
     export let searchValue = ""
@@ -31,9 +33,16 @@
 
     $: scoreboards = getScoreboards($overlays).filter((a) => searchValue.length < 2 || a.name.toLowerCase().includes(searchValue.toLowerCase()))
 
+    $: tickers = getTickers($overlays).filter((a) => searchValue.length < 2 || a.name.toLowerCase().includes(searchValue.toLowerCase()))
+
     let activeId = ""
-    $: if (scoreboards.length && !scoreboards.find((a) => a.id === activeId)) activeId = scoreboards[0].id
+    $: if ((scoreboards.length || tickers.length) && !scoreboards.find((a) => a.id === activeId) && !tickers.find((a) => a.id === activeId)) activeId = scoreboards[0]?.id || tickers[0].id
     $: active = scoreboards.find((a) => a.id === activeId) || null
+    $: activeTicker = tickers.find((a) => a.id === activeId) || null
+
+    function newTicker() {
+        activeId = createTicker()
+    }
 
     $: resolution = getResolution(null, { $outputs, $styles })
     $: showing = active ? isScoreboardShowing(active.id, $outputs) : false
@@ -107,7 +116,7 @@
 </script>
 
 <div class="scoreboards">
-    {#if scoreboards.length}
+    {#if scoreboards.length || tickers.length}
         <!-- list -->
         <div class="tabs">
             {#each scoreboards as scoreboard (scoreboard.id)}
@@ -117,7 +126,21 @@
                     <p>{scoreboard.name}</p>
                 </MaterialButton>
             {/each}
+            {#each tickers as ticker (ticker.id)}
+                {@const isShowing = isScoreboardShowing(ticker.id, $outputs)}
+                <MaterialButton isActive={ticker.id === activeId} on:click={() => (activeId = ticker.id)} tab>
+                    {#if isShowing}<span class="live" />{/if}
+                    <Icon id="scrolling" white />
+                    <p>{ticker.name}</p>
+                </MaterialButton>
+            {/each}
         </div>
+
+        {#if activeTicker}
+            {#key activeTicker.id}
+                <TickerPanel ticker={activeTicker} on:deleted={() => (activeId = "")} />
+            {/key}
+        {/if}
 
         {#if active}
             <div class="content">
@@ -280,6 +303,10 @@
     <div class="divider" />
     <MaterialButton icon="game" title="scoreboard.new_basketball_tip" on:click={() => pickNewBackground("basketball")}>
         {#if !$labelsDisabled}<T id="scoreboard.basketball" />{/if}
+    </MaterialButton>
+    <div class="divider" />
+    <MaterialButton icon="scrolling" title="scoreboard.new_ticker_tip" on:click={newTicker}>
+        {#if !$labelsDisabled}<T id="scoreboard.ticker" />{/if}
     </MaterialButton>
 </FloatingInputs>
 
