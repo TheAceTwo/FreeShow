@@ -1,6 +1,6 @@
 import { get } from "svelte/store"
 import { uid } from "uid"
-import type { Item, Overlay, ScoreboardData, ScoreboardField, ScoreboardFieldType } from "../../../../types/Show"
+import type { Item, Overlay, ScoreboardData, ScoreboardField, ScoreboardFieldType, ScoreboardOcrConfig } from "../../../../types/Show"
 import { activeTimers, outputs, overlays, timers, variables } from "../../../stores"
 import { translateText } from "../../../utils/language"
 import { clone, keysToID, sortByName } from "../../helpers/array"
@@ -32,6 +32,17 @@ function updateScoreboard(overlayId: string, updater: (overlay: Overlay & { scor
         updater(a[overlayId] as Overlay & { scoreboard: ScoreboardData })
         a[overlayId].modified = Date.now()
         return a
+    })
+}
+
+/** change the camera reader (OCR) settings of a scoreboard */
+export function updateOcrConfig(overlayId: string, updater: (config: ScoreboardOcrConfig) => void) {
+    updateScoreboard(overlayId, (overlay) => {
+        if (!overlay.scoreboard.ocr) {
+            const profileId = uid()
+            overlay.scoreboard.ocr = { activeProfile: profileId, profiles: [{ id: profileId, name: translateText("scoreboard.ocr_default_venue"), regions: [] }] }
+        }
+        updater(overlay.scoreboard.ocr)
     })
 }
 
@@ -592,6 +603,19 @@ export function setTimerLength(overlayId: string, fieldId: string, seconds: numb
         if (!timer) return a
         timer.start = countUp ? 0 : Math.max(0, seconds)
         timer.end = countUp ? Math.max(0, seconds) : 0
+        return a
+    })
+}
+
+/** show a fixed clock value (stopped), used when the clock is read from a real scoreboard */
+export function setTimerDisplay(overlayId: string, fieldId: string, seconds: number) {
+    const field = findField(overlayId, fieldId)
+    if (field?.type !== "timer" || !field.timerId || isNaN(seconds)) return
+
+    const timerId = field.timerId
+    if (get(activeTimers).find((a) => a.id === timerId)) resetTimer(timerId)
+    timers.update((a) => {
+        if (a[timerId]) a[timerId].start = Math.max(0, seconds)
         return a
     })
 }

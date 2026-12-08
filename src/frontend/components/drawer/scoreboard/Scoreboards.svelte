@@ -22,6 +22,7 @@
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
     import Center from "../../system/Center.svelte"
+    import ScoreboardOcr from "./ocr/ScoreboardOcr.svelte"
     import { addField, changeNumber, createScoreboard, deleteScoreboard, getNumberValue, getScoreboards, getTimerLength, getTimerText, isScoreboardShowing, isTimerRunning, moveField, removeField, renameField, resetScoreboard, setBackground, setFieldButtons, setFieldGroup, setFieldPresets, setNumber, setScoreboardOutput, setText, setTimerLength, setToggle, isToggleOn, timerAction, toggleScoreboard } from "./scoreboard"
 
     export let searchValue = ""
@@ -40,6 +41,7 @@
     $: outputOptions = [{ label: translateText("scoreboard.all_active_outputs"), value: "" }, ...sortByName(keysToID($outputs).filter((a) => a.enabled && !a.stageOutput)).map((a) => ({ label: a.name, value: a.id }))]
 
     let editing = false
+    let cameraSetup = false
 
     // pick a background image for a new scoreboard
     const PICK_ID = "scoreboard_new_" + uid()
@@ -144,6 +146,10 @@
                                 <T id="scoreboard.setup" />
                             </MaterialButton>
                         </div>
+                        <MaterialButton icon="camera" isActive={cameraSetup} on:click={() => (cameraSetup = !cameraSetup)}>
+                            {#if active.scoreboard.ocr?.enabled}<span class="live reader" />{/if}
+                            <T id="scoreboard.ocr" />
+                        </MaterialButton>
                     </div>
                 </div>
 
@@ -165,6 +171,12 @@
                         </div>
                         <p class="tip"><T id="scoreboard.setup_tip" /></p>
                     </div>
+                {/if}
+
+                {#if cameraSetup}
+                    {#key active.id}
+                        <ScoreboardOcr scoreboard={active} />
+                    {/key}
                 {/if}
 
                 <!-- fields -->
@@ -295,6 +307,9 @@
         border-radius: 50%;
         background-color: var(--red);
         margin-inline-end: 6px;
+    }
+    .live.reader {
+        background-color: var(--secondary);
     }
 
     .content {

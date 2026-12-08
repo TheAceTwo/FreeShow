@@ -572,6 +572,35 @@ export interface ScoreboardData {
     background: string // path to the background image
     fields: ScoreboardField[]
     outputId?: string // output to show the scoreboard on ("" = all active outputs)
+    ocr?: ScoreboardOcrConfig // read values from a camera pointed at a real scoreboard
+}
+
+// "number": digits → score, "clock": digits → timer, "text": raw reading (e.g. period), "light": lit/unlit → indicator
+export type ScoreboardOcrFormat = "number" | "clock" | "text" | "light"
+export interface ScoreboardOcrRegion {
+    id: string
+    fieldId: string // scoreboard field this region updates
+    // position in the camera frame, 0-1
+    x: number
+    y: number
+    width: number
+    height: number
+    format: ScoreboardOcrFormat
+    invert?: boolean // dark digits on a light background
+    threshold?: number // 0 = automatic
+}
+export interface ScoreboardOcrProfile {
+    id: string
+    name: string // venue name
+    cameraId?: string
+    regions: ScoreboardOcrRegion[]
+}
+export interface ScoreboardOcrConfig {
+    enabled?: boolean
+    activeProfile: string
+    profiles: ScoreboardOcrProfile[]
+    interval?: number // ms between reads (default 250)
+    confirmReads?: number // identical reads needed before a value changes (default 2)
 }
 
 export interface Templates {
