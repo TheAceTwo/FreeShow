@@ -9,7 +9,7 @@ import { Main } from "../../../types/IPC/Main"
 import type { Item, Overlay, Show, Slide, Template } from "../../../types/Show"
 import { ShowObj } from "../../classes/Show"
 import { requestMain } from "../../IPC/main"
-import { activeProject, categories, overlayCategories, overlays, shows, showsCache, templateCategories, templates } from "../../stores"
+import { activeProject, categories, overlayCategories, overlays, shows, showsCache, special, templateCategories, templates } from "../../stores"
 import { send } from "../../utils/request"
 import { save } from "../../utils/save"
 import { createScoreboard, type ScoreboardTemplate } from "../drawer/scoreboard/scoreboard"
@@ -17,6 +17,7 @@ import { clone } from "../helpers/array"
 import { history } from "../helpers/history"
 import { getFirstActiveOutput, getOutputResolution } from "../helpers/output"
 import { loadShows } from "../helpers/setShow"
+import { getVariableNameId } from "../helpers/showActions"
 import { checkName, getLayoutRef } from "../helpers/show"
 
 type DesignType = "overlay" | "template"
@@ -227,6 +228,23 @@ export async function designSetSlide(data: { showId: string; index?: number; sli
     })
 
     return { ok: true, showId: data.showId, slideId }
+}
+
+// FEEDS (RSS / XML score feeds, used in text as {rss_name})
+
+export function designSetFeed(data: { name: string; url: string; updateInterval?: string; count?: number; divider?: string }): Result {
+    if (!data.name || !data.url) return fail("name and url are required")
+
+    special.update((a) => {
+        if (!a.dynamicRSS) a.dynamicRSS = []
+        const feed = { name: data.name, url: data.url, updateInterval: data.updateInterval || "1", count: data.count || 100, divider: data.divider || " | " }
+        const index = a.dynamicRSS.findIndex((rss: any) => rss.name === data.name)
+        if (index > -1) a.dynamicRSS[index] = { ...a.dynamicRSS[index], ...feed }
+        else a.dynamicRSS.push(feed)
+        return a
+    })
+
+    return { ok: true, value: `{rss_${getVariableNameId(data.name)}}` }
 }
 
 // SAVE

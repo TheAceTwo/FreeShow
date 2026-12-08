@@ -72,6 +72,7 @@ export enum Main {
     SHOWS = "SHOWS",
     AUTO_UPDATE = "AUTO_UPDATE",
     URL = "URL",
+    FETCH_TEXT = "FETCH_TEXT",
     LANGUAGE = "LANGUAGE",
     GET_PATHS = "GET_PATHS",
     DATA_PATH = "DATA_PATH",
@@ -219,6 +220,7 @@ export interface MainSendPayloads {
     [Main.DELETE_BACKUP]: { path: string }
     [Main.SPELLCHECK]: { addToDictionary?: string; fixSpelling?: string }
     [Main.URL]: string
+    [Main.FETCH_TEXT]: { url: string; timeout?: number }
     [Main.LANGUAGE]: { lang: string; strings: Dictionary }
     [Main.UPDATE_DATA_PATH]: { newPath: string; oldPath: string }
     [Main.LOG_ERROR]: ErrorLog
@@ -327,6 +329,8 @@ export interface MainSendPayloads {
 }
 
 export interface MainReturnPayloads {
+    // fetch a web page/feed from the main process (no CORS limits)
+    [Main.FETCH_TEXT]: Promise<{ text?: string; error?: string }>
     // DEV
     [Main.IS_DEV]: boolean
     [Main.GET_CACHE_PATH]: string

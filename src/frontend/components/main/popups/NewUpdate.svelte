@@ -6,6 +6,7 @@
     import HRule from "../../input/HRule.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import { registerPopupSubmit } from "../../../utils/popup"
+    import { RELEASES_URL } from "../../../utils/checkForUpdates"
 
     registerPopupSubmit(download)
 
@@ -13,15 +14,14 @@
     let latestVersion = $popupData.latestVersion
 
     function download() {
-        const isBeta = latestVersion.includes("-beta")
-        sendMain(Main.URL, isBeta ? "https://github.com/ChurchApps/FreeShow/releases" : "https://freeshow.app/?download")
+        sendMain(Main.URL, RELEASES_URL)
 
         activePopup.set(null)
         popupData.set({})
     }
 </script>
 
-{#if $special.autoUpdates}
+{#if $special.autoUpdates !== false}
     <div class="auto_update">
         <T id="about.download_auto" />
     </div>

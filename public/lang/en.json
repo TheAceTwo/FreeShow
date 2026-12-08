@@ -1171,6 +1171,7 @@
         "special": "Special",
         "scrolling": "Scrolling",
         "scrolling_speed": "Scrolling duration",
+        "scrolling_pace": "Constant speed (px/s, 0 = off)",
         "gap": "Gap spacing",
         "top_bottom": "Top to bottom",
         "bottom_top": "Bottom to top",

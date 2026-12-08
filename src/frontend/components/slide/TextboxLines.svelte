@@ -120,6 +120,11 @@
     $: isScrolling = !isStage && !!item?.scrolling?.type && item.scrolling.type !== "none"
     $: copyCountHorizontal = contentWidth > 0 ? Math.ceil(alignWidth / (contentWidth + (item?.scrolling?.gap ?? 0))) + 2 : 2
     $: copyCountVertical = contentHeight > 0 ? Math.ceil(alignHeight / (contentHeight + (item?.scrolling?.gap ?? 0))) + 2 : 2
+    // seconds for the whole scroll wrapper (the animation runs one copy per scrollSpeed / copyCount)
+    $: pixelsPerSecond = Number(item?.scrolling?.pixelsPerSecond) || 0
+    $: isVerticalScroll = item?.scrolling?.type === "top_bottom" || item?.scrolling?.type === "bottom_top"
+    $: copyDistance = (isVerticalScroll ? contentHeight : contentWidth) + (item?.scrolling?.gap ?? 100)
+    $: scrollDuration = pixelsPerSecond > 0 && copyDistance > 0 ? (copyDistance / pixelsPerSecond) * (isVerticalScroll ? copyCountVertical : copyCountHorizontal) : (item?.scrolling?.speed ?? 30) * 1.5
 
     function measureScroll(node: HTMLElement, type: "align" | "content") {
         if (!isScrolling) return
@@ -370,7 +375,7 @@
     $: baseFontSize = fontSize || (style ? resolveFontSize(mainTextSegment?.style, outputStyle) : 100)
 </script>
 
-<div class="align" class:hasShapeOutside={!!shapeOutside} class:hidden={hideContent} class:isStage class:scrolling={!isStage && item?.scrolling?.type} style="--scrollSpeed: {(item?.scrolling?.speed ?? 30) * 1.5}s;{style ? item?.align : null};" use:measureScroll={"align"}>
+<div class="align" class:hasShapeOutside={!!shapeOutside} class:hidden={hideContent} class:isStage class:scrolling={!isStage && item?.scrolling?.type} style="--scrollSpeed: {scrollDuration}s;{style ? item?.align : null};" use:measureScroll={"align"}>
     <!-- scrolling lines -->
     {#if !isStage && item?.scrolling?.type && item?.scrolling?.type !== "none"}
         <div class="scrollWrapper" style="--copyCountHorizontal: {copyCountHorizontal};--copyCountVertical: {copyCountVertical};" class:topBottomContinuousScrolling={!isStage && item?.scrolling?.type === "top_bottom"} class:bottomTopContinuousScrolling={!isStage && item?.scrolling?.type === "bottom_top"} class:leftRightContinuousScrolling={!isStage && item?.scrolling?.type === "left_right"} class:rightLeftContinuousScrolling={!isStage && item?.scrolling?.type === "right_left"}>

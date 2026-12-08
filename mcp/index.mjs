@@ -306,6 +306,26 @@ tool(
 )
 
 tool(
+    "set_feed",
+    {
+        title: "Add or update a feed",
+        description:
+            "Add (or update, by name) an RSS feed or live score XML feed (<games><game>...) as a dynamic value. Use the returned {rss_name} in a text item, e.g. with scrolling: { type: 'right_left', speed: 60 } for a crawler. Score feeds read 'Away 54, Home 51 (FINAL)'.",
+        inputSchema: {
+            name: z.string().describe("Feed name, e.g. 'scores'"),
+            url: z.string().url(),
+            updateInterval: z.enum(["0.5", "1", "2", "5", "10", "15", "30", "60", "120", "240"]).optional().describe("Minutes between updates (default 1)"),
+            count: z.number().int().min(1).max(1000).optional().describe("Max items shown (default 100)"),
+            divider: z.string().optional().describe("Text between items (default ' | ')")
+        }
+    },
+    async (args) => {
+        const result = await callDesign("design_set_feed", args)
+        return text(`Feed "${args.name}" is set up. Use ${result.value} in a text item.`)
+    }
+)
+
+tool(
     "save",
     {
         title: "Save FreeShow",

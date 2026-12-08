@@ -4,6 +4,13 @@ artifactName: FreeShow-${version}-${arch}.${ext}
 electronLanguages:
     - en-US
 
+# auto updates come from this fork's GitHub releases (not ChurchApps/FreeShow)
+publish:
+    provider: github
+    owner: TheAceTwo
+    repo: FreeShow
+    releaseType: release
+
 files:
     - build/electron/**
     - build/types/**
@@ -38,11 +45,6 @@ win:
         - "**/node_modules/openmediatransport/**"
         - "**/assets/bin/aero-peek-helper.exe"
         - "**/assets/bin/hid-input-helper.exe"
-    azureSignOptions:
-        publisherName: Live Church Solutions
-        endpoint: https://wus2.codesigning.azure.net/
-        certificateProfileName: FreeShow
-        codeSigningAccountName: FreeShow
 
 # linux
 

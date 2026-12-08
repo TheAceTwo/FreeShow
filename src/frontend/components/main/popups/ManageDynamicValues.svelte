@@ -163,6 +163,10 @@
     }
 
     const updateIntervalList = [
+        // live feeds (e.g. game scores)
+        { value: "0.5", label: translateText("30 timer.seconds") },
+        { value: "1", label: translateText("1 settings.minutes") },
+        { value: "2", label: translateText("2 settings.minutes") },
         { value: "5", label: translateText("5 settings.minutes") },
         { value: "10", label: translateText("10 settings.minutes") },
         { value: "15", label: translateText("15 settings.minutes") },

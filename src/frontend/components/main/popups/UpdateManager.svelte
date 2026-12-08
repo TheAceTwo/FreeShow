@@ -3,7 +3,7 @@
     import { Main } from "../../../../types/IPC/Main"
     import { sendMain } from "../../../IPC/main"
     import { alertUpdates, special, version } from "../../../stores"
-    import { getUpdateData } from "../../../utils/checkForUpdates"
+    import { getUpdateData, RELEASES_URL } from "../../../utils/checkForUpdates"
     import Loader from "../Loader.svelte"
     import T from "../../helpers/T.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
@@ -53,9 +53,7 @@
 
     function downloadLatest() {
         if (!hasUpdate || !latestVersion) return
-
-        const isBeta = latestVersion.includes("-beta")
-        sendMain(Main.URL, isBeta ? "https://github.com/ChurchApps/FreeShow/releases" : "https://freeshow.app/?download")
+        sendMain(Main.URL, RELEASES_URL)
     }
 
     onMount(checkUpdates)
@@ -72,7 +70,8 @@
         </div>
     </InputRow>
 
-    <MaterialToggleSwitch label="settings.auto_updates" checked={$special.autoUpdates} on:change={(e) => updateSpecial(e.detail, "autoUpdates")} />
+    <!-- auto updates are on unless turned off, so the value is stored as false instead of being removed -->
+    <MaterialToggleSwitch label="settings.auto_updates" checked={$special.autoUpdates !== false} defaultValue={true} on:change={(e) => special.update((a) => ({ ...a, autoUpdates: e.detail }))} />
 </div>
 
 {#if !loading && !versionsMatch && latestVersion}

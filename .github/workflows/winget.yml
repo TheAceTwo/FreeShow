@@ -1,7 +1,7 @@
 name: Publish to WinGet
+# publishes ChurchApps' WinGet package, so it no longer runs on this fork's releases
 on:
-    release:
-        types: [released]
+    workflow_dispatch:
 
 jobs:
     publish:

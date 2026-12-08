@@ -1,71 +1,26 @@
-// import { Notification, app } from "electron"
 import { autoUpdater } from "electron-updater"
 import { isProd } from ".."
 
-// let notification: Notification | null
+// this fork publishes its own releases; set it here too so a build without app-update.yml can't fall back to ChurchApps/FreeShow
+const UPDATE_OWNER = "TheAceTwo"
+const UPDATE_REPO = "FreeShow"
+
+let checked = false
 
 export default async function checkForUpdates() {
-    if (!isProd) return
+    if (!isProd || checked) return
+    checked = true
 
     try {
+        autoUpdater.setFeedURL({ provider: "github", owner: UPDATE_OWNER, repo: UPDATE_REPO })
+        // only full (non-prerelease) GitHub releases are offered
+        autoUpdater.allowPrerelease = false
+        // download quietly in the background, then install the next time FreeShow is closed (never mid-service)
+        autoUpdater.autoDownload = true
+        autoUpdater.autoInstallOnAppQuit = true
+
         await autoUpdater.checkForUpdatesAndNotify()
     } catch (err) {
         console.error("Auto-update error:", err)
     }
-
-    // {
-    //   title: app.getName(),
-    //   body: "Downloading new update...",
-    // }
-
-    // autoUpdater.logger = console;
-
-    // autoUpdater.on("update-available", () => {
-    //   notification = new Notification({
-    //     title: app.getName(),
-    //     body: "Updates are available. Click to download.",
-    //     silent: true,
-    //     icon: nativeImage.createFromPath(join(__dirname, "..", "..", "public", "icon.png")),
-    //   })
-    //   notification.show()
-    //   notification.on("click", () => {
-    //     autoUpdater.downloadUpdate().catch((err) => {
-    //       console.error(JSON.stringify(err))
-    //     })
-    //   })
-    // })
-
-    // // autoUpdater.on("update-not-available", () => {
-    // //   notification = new Notification({
-    // //     title: app.getName(),
-    // //     body: "Your software is up to date.",
-    // //     silent: true,
-    // //     icon: nativeImage.createFromPath(join(__dirname, "..", "..", "public", "icon.png"))
-    // //   })
-    // //   notification.show()
-    // // })
-
-    // autoUpdater.on("update-downloaded", () => {
-    //   notification = new Notification({
-    //     title: app.getName(),
-    //     body: "The updates are ready. Click to quit and install.",
-    //     silent: true,
-    //     icon: nativeImage.createFromPath(join(__dirname, "..", "..", "public", "icon.png")),
-    //   })
-    //   notification.show()
-    //   notification.on("click", () => {
-    //     autoUpdater.quitAndInstall()
-    //   })
-    // })
-
-    // autoUpdater.on("error", (err) => {
-    //   notification = new Notification({
-    //     title: app.getName(),
-    //     body: "Error: " + JSON.stringify(err) + "\n" + autoUpdater.getFeedURL(),
-    //     silent: true,
-    //     // icon: nativeImage.createFromPath(join(__dirname, "..", "..", "public", "icon.png")),
-    //   })
-
-    //   notification.show()
-    // })
 }

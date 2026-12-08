@@ -1,6 +1,10 @@
 import { get } from "svelte/store"
 import { activePopup, alertUpdates, isDev, popupData, special } from "./../stores"
 
+// this fork publishes its own releases, so update checks and downloads use its repo
+export const UPDATE_REPO = "TheAceTwo/FreeShow"
+export const RELEASES_URL = `https://github.com/${UPDATE_REPO}/releases`
+
 interface UpdateData {
     latestVersion: string
     changelog: string
@@ -8,7 +12,7 @@ interface UpdateData {
 }
 
 export async function getUpdateData(currentVersion: string, includeBeta: boolean): Promise<UpdateData> {
-    const response = await fetch("https://api.github.com/repos/ChurchApps/freeshow/releases")
+    const response = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases`)
     const data = await response.json()
 
     const latestAll = data.filter((a: any) => a.draft === false)[0]

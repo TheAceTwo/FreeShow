@@ -97,6 +97,7 @@ export const mainResponses: MainResponses = {
     [Main.SHOWS]: (() => loadShowsAsync()) as any,
     [Main.AUTO_UPDATE]: () => checkForUpdates(),
     [Main.URL]: (data) => openURL(data),
+    [Main.FETCH_TEXT]: (data) => fetchText(data),
     [Main.LANGUAGE]: (data) => setGlobalMenu(data.strings),
     [Main.GET_PATHS]: () => getPaths(),
     [Main.DATA_PATH]: () => getDataFolderRoot(),
@@ -566,3 +567,16 @@ export function autoErrorReport() {
 //     })
 //     return encodedFiles
 // }
+
+// fetch text (e.g. RSS/XML feeds) from the main process, where the window's CORS rules don't apply
+async function fetchText(data: { url: string; timeout?: number }): Promise<{ text?: string; error?: string }> {
+    if (!/^https?:\/\//i.test(data?.url || "")) return { error: "Only http(s) URLs are supported" }
+
+    try {
+        const res = await fetch(data.url, { signal: AbortSignal.timeout(data.timeout || 15000), headers: { "User-Agent": "FreeShow" } })
+        if (!res.ok) return { error: `HTTP ${res.status}` }
+        return { text: await res.text() }
+    } catch (err) {
+        return { error: err instanceof Error ? err.message : String(err) }
+    }
+}
