@@ -20,6 +20,15 @@ interface RSSItem {
     description: string
     link: string
     pubDate: string // .toGMTString() "Wed, 18 Jun 2025 14:33:44 GMT"
+    game?: GameData // score feeds
+}
+interface GameData {
+    status: string
+    startTime: string
+    classification: string
+    region: string
+    home: { name: string; score: string }
+    away: { name: string; score: string }
 }
 
 const ERROR_RETRY_MS = 30 * 1000
@@ -89,7 +98,7 @@ function parseScores(games: any): RSSjson {
         title: "Scores",
         description: "",
         link: "",
-        item: list.map((game) => ({ title: formatGame(game), description: "", link: "", pubDate: "" })).filter((a) => a.title)
+        item: list.map((game) => ({ title: formatGame(game), description: "", link: "", pubDate: "", game: getGameData(game) })).filter((a) => a.title)
     }
 }
 
@@ -108,6 +117,17 @@ function formatGame(game: any): string {
 
     // "Away 54, Home 51 (FINAL)"
     return `${away.name} ${away.score}, ${home.name} ${home.score}${status ? ` (${status})` : ""}`
+}
+
+function getGameData(game: any): GameData {
+    return {
+        status: getText(game?.statusText),
+        startTime: getText(game?.startTime),
+        classification: getText(game?.home?.classification) || getText(game?.away?.classification),
+        region: getText(game?.home?.region),
+        home: getTeam(game?.home),
+        away: getTeam(game?.away)
+    }
 }
 
 function getTeam(team: any) {
@@ -137,12 +157,101 @@ function toArray(value: any): any[] {
 
 /// STRING ///
 
-export function convertRSSToString(data: RSSjson | null, divider?: string, count = 5) {
+export interface FeedStyle {
+    styleFinals?: boolean // FINAL badge, winner bright, loser dimmed, live status highlighted
+    segments?: boolean // group games by classification with a header card (7A, 6A...)
+    sponsor?: string // a sponsor card at the start of the crawl
+    accentColor?: string // badge/card color
+}
+
+export function convertRSSToString(data: RSSjson | null, divider?: string, count = 5, style: FeedStyle = {}) {
     const items = data?.item
     if (!Array.isArray(items)) return ""
 
     divider = divider || " | "
 
+    if (items.some((a) => a.game) && (style.styleFinals || style.segments || style.sponsor)) return formatStyledScores(items.slice(0, count), divider, style)
+
     const stringItems = items.slice(0, count).map((a) => (a.description ? `${a.title}: ${a.description}` : a.title))
     return stringItems.join(divider)
+}
+
+/// STYLED SCORES (ticker) ///
+
+const DEFAULT_ACCENT = "#f2c230"
+
+function escapeHTML(value: string) {
+    return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+}
+
+function card(text: string, background: string, color = "#000000") {
+    return `<span style="display:inline-block;background:${background};color:${color};padding:0 0.45em;border-radius:0.15em;font-weight:900;letter-spacing:0.05em;line-height:1.15;">${escapeHTML(text)}</span>`
+}
+
+/** "AAAAAAA" → "7A", "A Division I" stays */
+export function classLabel(classification: string) {
+    const value = classification.trim()
+    if (/^A+$/i.test(value)) return `${value.length}A`
+    return value
+}
+
+function classRank(classification: string) {
+    const value = classification.trim()
+    return /^A+$/i.test(value) ? -value.length : 0
+}
+
+function formatStyledGame(game: GameData, style: FeedStyle) {
+    const accent = style.accentColor || DEFAULT_ACCENT
+    const away = escapeHTML(game.away.name)
+    const home = escapeHTML(game.home.name)
+    const status = game.status.trim()
+    const notStarted = game.away.score === "" && game.home.score === ""
+
+    if (notStarted) {
+        const time = status || formatStartTime(game.startTime)
+        return `${away} at ${home}${time ? ` <span style="opacity:0.7;">${escapeHTML(time)}</span>` : ""}`
+    }
+
+    if (!style.styleFinals) return `${away} ${escapeHTML(game.away.score)}, ${home} ${escapeHTML(game.home.score)}${status ? ` (${escapeHTML(status)})` : ""}`
+
+    const isFinal = /final/i.test(status)
+    const awayScore = Number(game.away.score)
+    const homeScore = Number(game.home.score)
+    const dim = (text: string, lost: boolean) => (lost ? `<span style="opacity:0.6;">${text}</span>` : text)
+    const awayText = dim(`${away} ${escapeHTML(game.away.score)}`, isFinal && awayScore < homeScore)
+    const homeText = dim(`${home} ${escapeHTML(game.home.score)}`, isFinal && homeScore < awayScore)
+
+    // FINAL (or FINAL/OT) gets a badge, a live game shows its quarter/time in the accent color
+    const statusText = !status ? "" : isFinal ? card(status.toUpperCase(), accent) : `<span style="color:${accent};">${escapeHTML(status)}</span>`
+    return `${awayText}, ${homeText}${statusText ? " " + statusText : ""}`
+}
+
+function formatStyledScores(items: RSSItem[], divider: string, style: FeedStyle) {
+    const accent = style.accentColor || DEFAULT_ACCENT
+    const parts: string[] = []
+    if (style.sponsor?.trim()) parts.push(card(style.sponsor.trim(), "#ffffff", "#000000"))
+
+    if (!style.segments) {
+        parts.push(items.map((item) => (item.game ? formatStyledGame(item.game, style) : escapeHTML(item.title))).join(divider))
+        return parts.join(divider)
+    }
+
+    // keep the feed order inside each class, biggest class first
+    const groups: { label: string; rank: number; games: string[] }[] = []
+    items.forEach((item) => {
+        const label = item.game ? classLabel(item.game.classification) : ""
+        let group = groups.find((a) => a.label === label)
+        if (!group) {
+            group = { label, rank: classRank(item.game?.classification || ""), games: [] }
+            groups.push(group)
+        }
+        group.games.push(item.game ? formatStyledGame(item.game, style) : escapeHTML(item.title))
+    })
+    groups.sort((a, b) => a.rank - b.rank)
+
+    groups.forEach((group) => {
+        const header = group.label ? card(group.label, accent) + "&nbsp;&nbsp;&nbsp;" : ""
+        parts.push(header + group.games.join(divider))
+    })
+    return parts.join(divider)
 }

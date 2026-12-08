@@ -91,8 +91,10 @@ import {
     updateVolumeValues,
     videoSeekTo
 } from "./apiHelper"
-import { designCreate, designCreateScoreboard, designCreateShow, designCreateTicker, designDelete, designGet, designGetShow, designList, designPreview, designSave, designSetFeed, designSetSlide, designUpdate } from "./apiDesign"
+import { outputAdd, outputIdentifyScreens, outputList, outputSetBounds, outputSetScreen, outputUpdate, styleCreate, styleUpdate } from "./apiOutputs"
+import { designCreate, designCreateScoreboard, designCreateShow, designCreateTicker, designScoreboardAddField, designDelete, designGet, designGetShow, designList, designPreview, designSave, designSetFeed, designSetSlide, designUpdate } from "./apiDesign"
 import { oscToAPI } from "./apiOSC"
+import { designScoreboardStates, getScoreboard, scoreboardClock, scoreboardDown, scoreboardFinal, scoreboardFlag, scoreboardNewGame, scoreboardNumber, scoreboardPossession, scoreboardPreset, scoreboardQuarter, scoreboardScore, scoreboardText, scoreboardTimeout, scoreboardTimeouts, scoreboardToggle, scoreboardUndo, scoreboardVisibility } from "./apiScoreboard"
 import { emitData } from "./emitters"
 import { sendRestCommandSync } from "./rest"
 
@@ -444,6 +446,28 @@ export const API_ACTIONS = {
     get_cleared: () => getClearedState(),
 
     // DESIGN (used by the FreeShow MCP connector, always returns data)
+    // SCOREBOARD (Stream Deck / Companion)
+    scoreboard_score: (data: any) => scoreboardScore(data),
+    scoreboard_number: (data: any) => scoreboardNumber(data),
+    scoreboard_text: (data: any) => scoreboardText(data),
+    scoreboard_preset: (data: any) => scoreboardPreset(data),
+    scoreboard_down: (data: any) => scoreboardDown(data),
+    scoreboard_quarter: (data: any) => scoreboardQuarter(data),
+    scoreboard_timeouts: (data: any) => scoreboardTimeouts(data),
+    scoreboard_toggle: (data: any) => scoreboardToggle(data),
+    scoreboard_possession: (data: any) => scoreboardPossession(data),
+    scoreboard_clock: (data: any) => scoreboardClock(data),
+    scoreboard_flag: (data: any) => scoreboardFlag(data),
+    scoreboard_timeout: (data: any) => scoreboardTimeout(data),
+    scoreboard_final: (data: any) => scoreboardFinal(data),
+    scoreboard_show: (data: any) => scoreboardVisibility(data, true),
+    scoreboard_hide: (data: any) => scoreboardVisibility(data, false),
+    scoreboard_visibility: (data: any) => scoreboardVisibility(data),
+    scoreboard_undo: (data: any) => scoreboardUndo(data),
+    scoreboard_new_game: (data: any) => scoreboardNewGame(data),
+    get_scoreboard: (data: any) => getScoreboard(data),
+    design_scoreboard_states: (data: any) => designScoreboardStates(data),
+
     design_list: () => designList(),
     design_get: (data: any) => designGet(data),
     design_create: (data: any) => designCreate(data),
@@ -453,6 +477,15 @@ export const API_ACTIONS = {
     design_get_show: (data: any) => designGetShow(data),
     design_set_slide: (data: any) => designSetSlide(data),
     design_create_scoreboard: (data: any) => designCreateScoreboard(data),
+    design_scoreboard_add_field: (data: any) => designScoreboardAddField(data),
+    design_output_list: () => outputList(),
+    design_output_update: (data: any) => outputUpdate(data),
+    design_output_set_screen: (data: any) => outputSetScreen(data),
+    design_output_set_bounds: (data: any) => outputSetBounds(data),
+    design_output_add: (data: any) => outputAdd(data),
+    design_output_identify_screens: () => outputIdentifyScreens(),
+    design_style_update: (data: any) => styleUpdate(data),
+    design_style_create: (data: any) => styleCreate(data),
     design_create_ticker: (data: any) => designCreateTicker(data),
     design_preview: (data: any) => designPreview(data),
     design_save: () => designSave(),

@@ -16,6 +16,10 @@ export interface TickerFeed {
     updateInterval?: string // minutes
     count?: number
     divider?: string
+    styleFinals?: boolean // score feeds: FINAL badge, winner bright, loser dimmed
+    segments?: boolean // score feeds: group by class (7A, 6A...) with header cards
+    sponsor?: string // sponsor card at the start of the crawl
+    accentColor?: string
 }
 
 const FEED_TOKEN = /\{rss_([^}]+)\}/

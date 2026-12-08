@@ -3,6 +3,7 @@
     import { activeTimers, timers, variables } from "../../stores"
     import Icon from "../helpers/Icon.svelte"
     import { changeNumber, getNumberValue, getTimerText, isTimerRunning, isToggleOn, setNumber, setText, setToggle, timerAction } from "../drawer/scoreboard/scoreboard"
+    import { adjustClock, parseClockText, setClock } from "../drawer/scoreboard/gameControl"
 
     // the live control for one scoreboard field
     export let scoreboardId: string
@@ -22,6 +23,9 @@
         if (field.type === "number") {
             const value = draft.trim()
             if (value !== "" && !isNaN(Number(value))) setNumber(scoreboardId, field.id, Number(value))
+        } else if (field.type === "timer") {
+            const seconds = parseClockText(draft)
+            if (seconds !== null) setClock(scoreboardId, field.id, seconds)
         } else setText(scoreboardId, field.id, draft)
     }
     function keydown(e: KeyboardEvent) {
@@ -52,10 +56,17 @@
     </div>
 {:else if field.type === "timer"}
     {@const running = isTimerRunning(field, $activeTimers)}
-    <div class="value time">{getTimerText(field, $timers, $activeTimers)}</div>
+    {@const time = getTimerText(field, $timers, $activeTimers)}
+    {#if editing}
+        <input class="value time edit" type="text" placeholder="m:ss" bind:value={draft} use:focus on:keydown={keydown} on:blur={commit} />
+    {:else}
+        <button class="value time clickable" title="Click to type the time (e.g. 8:30)" on:click={() => startEdit(time)}>{time}</button>
+    {/if}
     <div class="buttons">
+        <button class="nudge" title="Clock back 1 second" on:click={() => adjustClock(scoreboardId, field.id, -1)}>−1s</button>
         <button class={running ? "minus" : "plus"} on:click={() => timerAction(scoreboardId, field.id, "toggle")}><Icon id={running ? "pause" : "play"} size={1.4} white /></button>
-        <button on:click={() => timerAction(scoreboardId, field.id, "reset")}><Icon id="reset" size={1.4} white /></button>
+        <button class="nudge" title="Clock forward 1 second" on:click={() => adjustClock(scoreboardId, field.id, 1)}>+1s</button>
+        <button title="Reset the clock" on:click={() => timerAction(scoreboardId, field.id, "reset")}><Icon id="reset" size={1.4} white /></button>
     </div>
 {:else if field.type === "toggle"}
     {@const on = isToggleOn(field, $variables)}
@@ -158,6 +169,11 @@
     }
     .presets button.active {
         border-color: var(--secondary);
+    }
+
+    .buttons button.nudge {
+        flex: 0.7;
+        font-size: 1.05em;
     }
 
     .plus {

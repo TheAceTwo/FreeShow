@@ -4,12 +4,19 @@
     import T from "../helpers/T.svelte"
     import Center from "../system/Center.svelte"
     import { getScoreboards, isScoreboardShowing, toggleScoreboard } from "../drawer/scoreboard/scoreboard"
-    import { getTickerFeed, getTickers } from "../drawer/scoreboard/ticker"
+    import { getTickerFeed, getTickers, setTickerFeed } from "../drawer/scoreboard/ticker"
     import MacroScoreboard from "./MacroScoreboard.svelte"
+    import MacroName from "./MacroName.svelte"
 
     // live game page: every scoreboard and ticker with its controls, no setup/editing
     $: scoreboards = getScoreboards($overlays)
     $: tickers = getTickers($overlays)
+
+    // sponsor text is saved when leaving the box (or pressing Enter)
+    function sponsorKeydown(e: KeyboardEvent) {
+        e.stopPropagation()
+        if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur()
+    }
 </script>
 
 <div class="macros">
@@ -28,7 +35,7 @@
                         <div class="ticker" class:showing>
                             <Icon id="scrolling" size={1.4} white />
                             <div class="info">
-                                <p class="name">{ticker.name}</p>
+                                <p class="name"><MacroName id={ticker.id} name={ticker.name} /></p>
                                 <p class="url">{feed?.url || "—"}</p>
                             </div>
                             <button class="toggle" class:on={showing} on:click={() => toggleScoreboard(ticker.id)}>
@@ -36,6 +43,16 @@
                                 <T id={showing ? "scoreboard.hide" : "scoreboard.show"} />
                             </button>
                         </div>
+                        {#if feed?.url}
+                            <div class="feedOptions">
+                                <button class:on={feed.styleFinals} title="FINAL badge, winner bright and loser dimmed, live games show their quarter in color" on:click={() => setTickerFeed(ticker.id, { styleFinals: !feed?.styleFinals })}>FINAL styling</button>
+                                <button class:on={feed.segments} title="Group the games by class with a header card (7A, 6A, 5A...)" on:click={() => setTickerFeed(ticker.id, { segments: !feed?.segments })}>Class sections</button>
+                                <label class="sponsor" title="A sponsor card at the start of the crawl (leave empty for none)">
+                                    Sponsor card
+                                    <input type="text" placeholder="e.g. The Breda Pest Management Score Ticker" value={feed.sponsor || ""} on:keydown={sponsorKeydown} on:change={(e) => setTickerFeed(ticker.id, { sponsor: e.currentTarget.value })} />
+                                </label>
+                            </div>
+                        {/if}
                     {/each}
                 </div>
             </section>
@@ -101,6 +118,51 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    .feedOptions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 0 10px 4px;
+    }
+    .feedOptions button {
+        padding: 8px 14px;
+        font-family: inherit;
+        font-weight: bold;
+        color: var(--text);
+        background-color: var(--primary-darkest);
+        border: 2px solid transparent;
+        border-radius: 6px;
+        cursor: pointer;
+    }
+    .feedOptions button.on {
+        border-color: var(--secondary);
+        background-color: var(--primary-darker);
+    }
+    .sponsor {
+        flex: 1;
+        min-width: 260px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.9em;
+        opacity: 0.9;
+    }
+    .sponsor input {
+        flex: 1;
+        padding: 7px 10px;
+        font-family: inherit;
+        font-size: 1em;
+        color: var(--text);
+        background-color: var(--primary-darkest);
+        border: 2px solid transparent;
+        border-radius: 6px;
+        outline: none;
+    }
+    .sponsor input:focus {
+        border-color: var(--secondary);
     }
 
     .toggle {

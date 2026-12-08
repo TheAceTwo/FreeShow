@@ -12,7 +12,8 @@ import { requestMain } from "../../IPC/main"
 import { activeProject, categories, overlayCategories, overlays, shows, showsCache, special, templateCategories, templates } from "../../stores"
 import { send } from "../../utils/request"
 import { save } from "../../utils/save"
-import { createScoreboard, type ScoreboardTemplate } from "../drawer/scoreboard/scoreboard"
+import { addField, createScoreboard, type ScoreboardTemplate } from "../drawer/scoreboard/scoreboard"
+import type { ScoreboardFieldType } from "../../../types/Show"
 import { createTicker, createTickerFromImage } from "../drawer/scoreboard/ticker"
 import { clone } from "../helpers/array"
 import { history } from "../helpers/history"
@@ -233,12 +234,16 @@ export async function designSetSlide(data: { showId: string; index?: number; sli
 
 // FEEDS (RSS / XML score feeds, used in text as {rss_name})
 
-export function designSetFeed(data: { name: string; url: string; updateInterval?: string; count?: number; divider?: string }): Result {
+export function designSetFeed(data: { name: string; url: string; updateInterval?: string; count?: number; divider?: string; styleFinals?: boolean; segments?: boolean; sponsor?: string; accentColor?: string }): Result {
     if (!data.name || !data.url) return fail("name and url are required")
 
     special.update((a) => {
         if (!a.dynamicRSS) a.dynamicRSS = []
-        const feed = { name: data.name, url: data.url, updateInterval: data.updateInterval || "1", count: data.count || 100, divider: data.divider || " | " }
+        const feed: any = { name: data.name, url: data.url, updateInterval: data.updateInterval || "1", count: data.count || 100, divider: data.divider || " | " }
+        // score feed styling (only changed when given)
+        ;(["styleFinals", "segments", "sponsor", "accentColor"] as const).forEach((key) => {
+            if (data[key] !== undefined) feed[key] = data[key]
+        })
         const index = a.dynamicRSS.findIndex((rss: any) => rss.name === data.name)
         if (index > -1) a.dynamicRSS[index] = { ...a.dynamicRSS[index], ...feed }
         else a.dynamicRSS.push(feed)
@@ -263,6 +268,14 @@ export async function designCreateScoreboard(data: { path: string; template?: Sc
     await createScoreboard(data.path, data.template || "basic", data.name || "")
     const id = Object.keys(get(overlays)).find((key) => !before.includes(key))
     return { ok: !!id, id, error: id ? undefined : "Could not create scoreboard" }
+}
+
+// add a live field (with its variable/timer and text box) to an existing scoreboard
+export function designScoreboardAddField(data: { id: string; type?: ScoreboardFieldType; name?: string; text?: string; presets?: string[]; x?: number; y?: number; width?: number; height?: number; fontSize?: number; align?: string; buttons?: number[]; timerSeconds?: number }): Result {
+    if (!get(overlays)[data.id]?.scoreboard) return fail("Scoreboard not found")
+    const box = data.width && data.height ? { x: data.x || 0, y: data.y || 0, width: data.width, height: data.height } : undefined
+    const fieldId = addField(data.id, data.type || "text", data.name || "", { box, fontSize: data.fontSize, align: data.align, text: data.text, presets: data.presets, buttons: data.buttons, timerSeconds: data.timerSeconds })
+    return { ok: !!fieldId, fieldId }
 }
 
 // TICKER

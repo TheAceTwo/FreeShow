@@ -1059,7 +1059,7 @@ export function replaceDynamicValues(text: string, { showId, layoutId, slideInde
             const rss = get(special).dynamicRSS?.find((a) => getVariableNameId(a.name) === nameId)
             if (!rss) return ""
 
-            return convertRSSToString(getRSS(rss.url, rss.updateInterval), rss.divider, rss.count)
+            return convertRSSToString(getRSS(rss.url, rss.updateInterval), rss.divider, rss.count, { styleFinals: rss.styleFinals, segments: rss.segments, sponsor: rss.sponsor, accentColor: rss.accentColor })
         }
 
         if (dynamicId.startsWith("txt_")) {

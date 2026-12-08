@@ -128,6 +128,8 @@ Item format (same for overlays, templates and slides):
 - Overlays should normally leave most of the canvas transparent so the slide/video underneath shows through. For key & fill to a switcher, transparent areas become the key.
 - Lower third: around top 780-860px, left 100px, width ~1720px, height 160-220px. Keep text inside the title safe area (5% margin).
 When updating, send the complete items array (it replaces the old one); get_design returns the current items to edit.
+
+Outputs: list_outputs shows the output windows, the physical screens and the output styles. Use set_output_screen / set_output_bounds to move windows, update_output for per-output settings (enabled, transparent, NDI, always on top, style, cropping...) and update_style for resolution and which layers an output shows (e.g. ["overlays"] for a graphics-only key/fill output). These change what's on air, so only do it when the user asks.
 `.trim()
 
 const server = new McpServer({ name: "freeshow", version: "1.0.0" }, { instructions: INSTRUCTIONS })
@@ -316,7 +318,11 @@ tool(
             url: z.string().url(),
             updateInterval: z.enum(["0.5", "1", "2", "5", "10", "15", "30", "60", "120", "240"]).optional().describe("Minutes between updates (default 1)"),
             count: z.number().int().min(1).max(1000).optional().describe("Max items shown (default 100)"),
-            divider: z.string().optional().describe("Text between items (default ' | ')")
+            divider: z.string().optional().describe("Text between items (default ' | ')"),
+            styleFinals: z.boolean().optional().describe("Score feeds: FINAL badge, winner bright, loser dimmed, live status in the accent color"),
+            segments: z.boolean().optional().describe("Score feeds: group games by class (7A, 6A...) with a header card before each group"),
+            sponsor: z.string().optional().describe("Score feeds: a sponsor card at the start of the crawl ('' for none)"),
+            accentColor: z.string().optional().describe("Score feeds: badge/header card color (default #f2c230)")
         }
     },
     async (args) => {
@@ -376,6 +382,153 @@ tool(
         const result = await callFreeShow(action, data || {})
         return text(result === null ? `Sent ${action}.` : result)
     }
+)
+
+// OUTPUTS & STYLES (screens, window size/position, NDI/transparent, resolution, layers)
+
+const bounds = { x: z.number().optional(), y: z.number().optional(), width: z.number().optional(), height: z.number().optional() }
+
+tool(
+    "list_outputs",
+    {
+        title: "List outputs, screens and styles",
+        description:
+            "List every output window (which screen it's on, size/position, resolution, style, enabled, transparent/NDI/always on top, what's live), the physical screens it can be put on, and the output styles. Call this before changing outputs.",
+        inputSchema: {},
+        annotations: { readOnlyHint: true }
+    },
+    async () => text(await callDesign("design_output_list"))
+)
+
+tool(
+    "update_output",
+    {
+        title: "Change output settings",
+        description:
+            "Change settings of an output window. This affects what the audience / switcher sees, so only do it when asked. Keys: name, color, enabled (turn the window on/off), alwaysOnTop, transparent (alpha background, e.g. for key & fill), invisible, taskbar, hideFromPreview, boundsLocked, style (style id from list_outputs, sets resolution/layers), stageOutput (stage layout id, makes it a stage display), cropping {top,right,bottom,left}, blending {left,right,rotate,opacity,centered,offset} (edge blending), forcedResolution {width,height}, ndi (send as NDI source), ndiData, omt, omtData, blackmagic, blackmagicData, webrtc.",
+        inputSchema: { id: z.string().describe("Output id from list_outputs"), settings: z.record(z.any()) }
+    },
+    async ({ id, settings }) => text(await callDesign("design_output_update", { id, settings }))
+)
+
+tool(
+    "set_output_screen",
+    {
+        title: "Move output to a screen",
+        description: "Put an output fullscreen on a physical screen (screen id or name from list_outputs). This is live: only do it when asked.",
+        inputSchema: { id: z.string().describe("Output id"), screen: z.string().describe("Screen id or name from list_outputs") }
+    },
+    async ({ id, screen }) => text(await callDesign("design_output_set_screen", { id, screen }))
+)
+
+tool(
+    "set_output_bounds",
+    {
+        title: "Move/resize output window",
+        description: "Move or resize an output window to exact desktop pixels (e.g. a smaller window instead of fullscreen). Coordinates are desktop coordinates like the screen bounds from list_outputs. Only do it when asked.",
+        inputSchema: { id: z.string().describe("Output id"), ...bounds }
+    },
+    async (args) => text(await callDesign("design_output_set_bounds", args))
+)
+
+tool(
+    "add_output",
+    {
+        title: "Add output",
+        description: "Add a new output window (e.g. a second output for a different screen, an NDI feed or a key/fill pair). Then use set_output_screen / update_output to set it up.",
+        inputSchema: { name: z.string().optional(), style: z.string().optional().describe("Style id"), enabled: z.boolean().optional().describe("Open the window right away (default true)") }
+    },
+    async (args) => text(await callDesign("design_output_add", args))
+)
+
+tool(
+    "identify_screens",
+    {
+        title: "Identify screens",
+        description: "Briefly show each screen's number on the physical screens, so the user can tell which is which.",
+        inputSchema: {}
+    },
+    async () => text(await callDesign("design_output_identify_screens"))
+)
+
+tool(
+    "update_style",
+    {
+        title: "Change output style",
+        description:
+            'Change an output style (shared by the outputs that use it). Keys: name, resolution {width,height}, aspectRatio {width,height,outputResolutionAsRatio}, layers (which layers this output shows: any of "background", "slide", "overlays" — e.g. ["overlays"] for a graphics-only key/fill output), background (color), backgroundImage, fit, cropping, lines, template, transition. Set a key to null to remove it.',
+        inputSchema: { id: z.string().describe("Style id from list_outputs"), settings: z.record(z.any()) }
+    },
+    async ({ id, settings }) => text(await callDesign("design_style_update", { id, settings }))
+)
+
+tool(
+    "create_style",
+    {
+        title: "Create output style",
+        description: "Create an output style, optionally copying another one, then assign it to an output with update_output { style }.",
+        inputSchema: { name: z.string(), copyFrom: z.string().optional().describe("Style id to copy"), settings: z.record(z.any()).optional() }
+    },
+    async (args) => text(await callDesign("design_style_create", args))
+)
+
+// SCOREBOARD (live game control, same actions a Stream Deck/Companion uses)
+
+tool(
+    "get_scoreboard",
+    {
+        title: "Get scoreboard values",
+        description: "Current values of a scoreboard: scores, clock, quarter, down, timeouts, possession, flag/timeout/final states and whether it is on air.",
+        inputSchema: { scoreboard: z.string().optional().describe("Scoreboard id or name (default: the one on screen)") }
+    },
+    async (args) => text(await callDesign("get_scoreboard", args))
+)
+
+tool(
+    "scoreboard_control",
+    {
+        title: "Control a live scoreboard",
+        description:
+            "Change a live scoreboard (this is visible on air if it is showing). Actions and params: " +
+            "score {side, amount | value}; number {field, side, amount | value}; text {field, side, value}; " +
+            "preset {field, side, value | direction 1/-1 | index}; down {value | direction}; quarter {value | direction}; timeouts {side, direction (1 = one used) | value}; " +
+            "toggle {field, side, state}; possession {side: home|away|toggle|none}; " +
+            "clock {do: start|stop|toggle|reset|set|add, time 'm:ss' | seconds}; " +
+            "flag {state}; timeout {side, use (default true: also takes one of their timeouts), state false hides}; final {state}; " +
+            "show; hide; visibility {state}; undo {field, side}; new_game {home, away (saved team names), keepTeams}. " +
+            "Fields can be given by role (score, team, record, rank, possession, timeouts, clock, period, down, label) or name. States: true/false, or leave out to toggle.",
+        inputSchema: {
+            action: z.enum(["score", "number", "text", "preset", "down", "quarter", "timeouts", "toggle", "possession", "clock", "flag", "timeout", "final", "show", "hide", "visibility", "undo", "new_game"]),
+            scoreboard: z.string().optional().describe("Scoreboard id or name (default: the one on screen)"),
+            params: z.record(z.any()).optional().describe('e.g. { "side": "home", "amount": 6 } or { "do": "set", "time": "8:00" }')
+        }
+    },
+    async (args) => {
+        await callFreeShow(`scoreboard_${args.action}`, { ...(args.params || {}), ...(args.scoreboard ? { scoreboard: args.scoreboard } : {}) })
+        // the change applies right away, then read back the values
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        return text(await callDesign("get_scoreboard", args.scoreboard ? { scoreboard: args.scoreboard } : {}))
+    }
+)
+
+tool(
+    "scoreboard_states",
+    {
+        title: "Add Flag/Timeout/Final states",
+        description:
+            "Add the game state banners to a scoreboard: a FLAG banner and TIMEOUT {team} banners over the down & distance box, and FINAL replacing the clock/quarter/down when the quarter is set to Final. They fade in/out. Use remove: true to take them off again, or fadeMs to change the fade.",
+        inputSchema: {
+            scoreboard: z.string().optional().describe("Scoreboard id or name (default: the one on screen)"),
+            flag: z.boolean().optional(),
+            timeout: z.boolean().optional(),
+            final: z.boolean().optional(),
+            flagColor: z.string().optional().describe("Default #FFD100"),
+            timeoutColor: z.string().optional().describe("Default #C8102E"),
+            fadeMs: z.number().int().min(0).max(5000).optional().describe("Fade time (default 400)"),
+            remove: z.boolean().optional()
+        }
+    },
+    async (args) => text(await callDesign("design_scoreboard_states", args))
 )
 
 await server.connect(new StdioServerTransport())

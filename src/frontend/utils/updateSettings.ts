@@ -1,3 +1,4 @@
+import { takeLiveOutputsFromReload } from "./keepLiveOutputs"
 import { get } from "svelte/store"
 import { uid } from "uid"
 import { OUTPUT } from "../../types/Channels"
@@ -343,8 +344,11 @@ const updateList: { [key in SaveListSettings | SaveListSyncedSettings]: any } = 
     },
     timeFormat: (v: any) => timeFormat.set(v),
     outputs: (v: any) => {
+        // after a window reload, put back what was live (a fresh app start has nothing saved)
+        const live = takeLiveOutputsFromReload()
         Object.keys(v).forEach((id: string) => {
             delete v[id].out
+            if (live[id]) v[id].out = live[id]
             if (v[id].webrtcData?.streaming) v[id].webrtcData.streaming = false
             if (v[id].rtmpData?.streaming) v[id].rtmpData.streaming = false
         })

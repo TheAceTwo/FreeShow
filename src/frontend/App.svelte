@@ -22,6 +22,9 @@
     import { activeProfile, activeTimers, closeAd, currentWindow, disabledServers, events, language, loaded, localeDirection, os, outputDisplay, outputs, profiles, theme, themes, timers } from "./stores"
     import { focusArea, logerror, mainClick, toggleRemoteStream } from "./utils/common"
     import { keydown } from "./utils/shortcuts"
+    import { startMacroHistory } from "./components/macros/macroHistory"
+    import { rememberLiveOutputsOnReload } from "./utils/keepLiveOutputs"
+    import { startGameRecovery } from "./utils/gameRecovery"
     import { startup } from "./utils/startup"
 
     startup()
@@ -39,6 +42,14 @@
 
     // stream to OutputShow
     $: if (($loaded && $disabledServers.output_stream !== "") || !$outputDisplay) setTimeout(toggleRemoteStream, 1000)
+
+    // remember scoreboard value changes for undo on the Macros page
+    $: if ($loaded && !$currentWindow) startMacroHistory()
+    // live game crash recovery (scores, clocks, graphics on air)
+    $: if ($loaded && !$currentWindow) startGameRecovery()
+
+    // keep what's live on the outputs through a window reload (dev hot reload / Ctrl+R)
+    if (!$currentWindow) rememberLiveOutputsOnReload()
 
     // close youtube ad
     $: if ($closeAd) setTimeout(() => closeAd.set(false), 10)

@@ -57,7 +57,16 @@
 
 {#key show}
     {#each currentItems as item}
-        {#if show && shouldItemBeShown(item, (item.type || "text") === "text" ? [] : currentItems, showItemRef, conditionsUpdater)}
+        {#if show && item?.conditions && item.actions?.conditionFade !== undefined}
+            <!-- scoreboard game states (Flag/Timeout/Final): fade in/out when the condition changes instead of popping -->
+            {@const visible = shouldItemBeShown(item, (item.type || "text") === "text" ? [] : currentItems, showItemRef, conditionsUpdater)}
+            <div class="conditionFade" style="opacity: {visible ? 1 : 0};transition: opacity {Number(item.actions.conditionFade) || 0}ms ease-in-out;">
+                <!-- (passes a copy: the textbox writes its fitted font size to the item, which would re-trigger updateItems) -->
+                <SlideItemTransition transitionEnabled={false} {isClearing} {preview} globalTransition={transition} {item} let:customItem>
+                    <Textbox item={customItem} ref={{ type: "overlay", id }} {mirror} {preview} {outputId} {styleIdOverride} updateDynamicValues={!isClearing} />
+                </SlideItemTransition>
+            </div>
+        {:else if show && shouldItemBeShown(item, (item.type || "text") === "text" ? [] : currentItems, showItemRef, conditionsUpdater)}
             {@const itemTransitionEnabled = (!mirror || preview) && transitionEnabled}
 
             <SlideItemTransition transitionEnabled={itemTransitionEnabled} {isClearing} {preview} globalTransition={transition} {item} let:customItem>
@@ -66,3 +75,11 @@
         {/if}
     {/each}
 {/key}
+
+<style>
+    .conditionFade {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+    }
+</style>

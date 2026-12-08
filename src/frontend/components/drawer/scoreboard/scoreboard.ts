@@ -20,13 +20,13 @@ export function getScoreboards(updater = get(overlays)): ScoreboardOverlay[] {
     return sortByName(keysToID(updater).filter((a) => a?.scoreboard)) as ScoreboardOverlay[]
 }
 
-function getScoreboard(overlayId: string) {
+export function getScoreboard(overlayId: string) {
     const overlay = get(overlays)[overlayId]
     if (!overlay?.scoreboard) return null
     return overlay as Overlay & { scoreboard: ScoreboardData }
 }
 
-function updateScoreboard(overlayId: string, updater: (overlay: Overlay & { scoreboard: ScoreboardData }) => void) {
+export function updateScoreboard(overlayId: string, updater: (overlay: Overlay & { scoreboard: ScoreboardData }) => void) {
     overlays.update((a) => {
         if (!a[overlayId]?.scoreboard) return a
         updater(a[overlayId] as Overlay & { scoreboard: ScoreboardData })
@@ -40,6 +40,45 @@ export function setMacroOrder(overlayId: string, order: string[]) {
     updateScoreboard(overlayId, (overlay) => {
         if (order.length) overlay.scoreboard.macroOrder = order
         else delete overlay.scoreboard.macroOrder
+    })
+}
+
+// POSSESSION GAP
+
+export const DEFAULT_POSSESSION_GAP = 12
+
+export function isPossessionField(field: ScoreboardField) {
+    return field.type === "toggle" && (field.group === "possession" || /possession/i.test(field.name))
+}
+
+export function getPossessionGap(scoreboard: ScoreboardData) {
+    return scoreboard.possessionGap ?? DEFAULT_POSSESSION_GAP
+}
+
+/** space between the team name and the possession marker: a margin on the marker's text span, on the side facing the name */
+export function setPossessionGap(overlayId: string, px: number) {
+    const gap = Math.max(0, Math.min(300, Math.round(Number(px) || 0)))
+    updateScoreboard(overlayId, (overlay) => {
+        overlay.scoreboard.possessionGap = gap
+        const tokens = overlay.scoreboard.fields.filter(isPossessionField).map(getFieldToken).filter(Boolean)
+
+        overlay.items.forEach((item) => {
+            item.lines?.forEach((line) => {
+                const spans = line.text || []
+                spans.forEach((span, index) => {
+                    if (!tokens.some((token) => span.value?.includes(token))) return
+                    // only spans sharing a line with other text (e.g. the team name) get a gap
+                    const before = spans.slice(0, index).some((a) => a.value?.trim())
+                    const after = spans.slice(index + 1).some((a) => a.value?.trim())
+                    if (!before && !after) return
+
+                    const style = (span.style || "").replace(/margin-(left|right)\s*:[^;]*;?/g, "")
+                    span.style = style + (before ? `margin-left:${gap}px;` : "") + (after ? `margin-right:${gap}px;` : "")
+                })
+                // spacer spans are replaced by the margin
+                line.text = spans.filter((a) => a.value === "" || a.value?.trim() || !spans.some((b) => tokens.some((t) => b.value?.includes(t))))
+            })
+        })
     })
 }
 
@@ -223,7 +262,7 @@ function addFootballFields(overlayId: string, area: Box) {
     sides.forEach(([side, box, align]) => {
         addField(overlayId, "text", `${side} ${translateText("scoreboard.team")}`, { box: box(0.01, 0.02, 0.22, 0.4), fontSize: small, align, text: side.toUpperCase() })
         addField(overlayId, "text", `${side} ${translateText("scoreboard.record")}`, { box: box(0.13, 0.5, 0.1, 0.42), fontSize: small, text: "0-0" })
-        addField(overlayId, "toggle", `${side} ${translateText("scoreboard.possession")}`, { box: box(0.23, 0.02, 0.05, 0.4), fontSize: small, text: "●", group: "possession", enabled: side === translateText("scoreboard.home") })
+        addField(overlayId, "toggle", `${side} ${translateText("scoreboard.possession")}`, { box: box(0.23, 0.02, 0.05, 0.4), fontSize: small, text: "⬬", group: "possession", enabled: side === translateText("scoreboard.home") })
         addField(overlayId, "text", `${side} ${translateText("scoreboard.timeouts")}`, { box: box(0.23, 0.55, 0.08, 0.4), fontSize: small * 0.8, text: TIMEOUTS[0], presets: TIMEOUTS })
         addField(overlayId, "number", `${side} ${translateText("scoreboard.score")}`, { box: box(0.3, 0.05, 0.12, 0.9), fontSize: h * 0.68, buttons: [1, 2, 3, 6] })
     })
@@ -513,7 +552,7 @@ export function toggleScoreboard(overlayId: string, state: boolean | null = null
 
 // VALUES
 
-function findField(overlayId: string, fieldId: string) {
+export function findField(overlayId: string, fieldId: string) {
     return getScoreboard(overlayId)?.scoreboard.fields.find((a) => a.id === fieldId) || null
 }
 

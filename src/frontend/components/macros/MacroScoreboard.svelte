@@ -4,14 +4,20 @@
     import { translateText } from "../../utils/language"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
-    import { isScoreboardShowing, setMacroOrder, toggleScoreboard, type ScoreboardOverlay } from "../drawer/scoreboard/scoreboard"
+    import { getPossessionGap, isPossessionField, isScoreboardShowing, setMacroOrder, setPossessionGap, toggleScoreboard, type ScoreboardOverlay } from "../drawer/scoreboard/scoreboard"
     import MacroField from "./MacroField.svelte"
+    import MacroName from "./MacroName.svelte"
+    import MacroGameStates from "./MacroGameStates.svelte"
+    import MacroNewGame from "./MacroNewGame.svelte"
+    import { onMount } from "svelte"
+    import { selectedMacroBox, undoLastChange } from "./macroHistory"
 
     // live operator controls for one scoreboard (no setup/editing here)
     export let scoreboard: ScoreboardOverlay
 
     $: showing = isScoreboardShowing(scoreboard.id, $outputs)
     $: reading = !!scoreboard.scoreboard.ocr?.enabled
+    let settingUp = false
 
     // GROUPS: "Home Score" + "Away Score" become one "Score" box with the two side by side
 
@@ -104,9 +110,41 @@
         dropTarget = null
     }
 
+    // SELECT & UNDO: click a box, then Ctrl+Z (Cmd+Z on Mac) undoes that box's last change
+
+    function select(group: Group) {
+        selectedMacroBox.set({ scoreboardId: scoreboard.id, key: groupKey(group) })
+    }
+    function deselectOutside(e: MouseEvent) {
+        if (!(e.target as HTMLElement)?.closest?.(".group")) selectedMacroBox.set(null)
+    }
+
+    onMount(() => {
+        // capture phase so this runs before FreeShow's global undo shortcut
+        const keydown = (e: KeyboardEvent) => {
+            const selected = $selectedMacroBox
+            if (!selected || selected.scoreboardId !== scoreboard.id) return
+            if (e.key === "Escape") return selectedMacroBox.set(null)
+            if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.code !== "KeyZ") return
+            // typing in a value box keeps the normal text undo
+            const active = document.activeElement
+            if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return
+
+            const group = groups.find((a) => groupKey(a) === selected.key)
+            if (!group) return
+            e.preventDefault()
+            e.stopPropagation()
+            undoLastChange(group.fields.map(({ field }) => field.variableId || "").filter(Boolean))
+        }
+        window.addEventListener("keydown", keydown, true)
+        return () => window.removeEventListener("keydown", keydown, true)
+    })
+
     function getGroups(fields: ScoreboardField[]) {
         const list: Group[] = []
         fields.forEach((field) => {
+            // Flag/Timeout banners have their own buttons
+            if (field.banner) return
             const { side, base } = splitName(field.name)
             const key = base.toLowerCase()
             let group = side ? list.find((a) => a.name.toLowerCase() === key && a.type === field.type && !a.fields.find((f) => f.side === side || !f.side)) : null
@@ -131,9 +169,11 @@
     }
 </script>
 
+<svelte:window on:mousedown={deselectOutside} />
+
 <section class="card" class:showing id="macro_{scoreboard.id}">
     <header>
-        <h2>{scoreboard.name}</h2>
+        <h2><MacroName id={scoreboard.id} name={scoreboard.name} /></h2>
         {#if reading}<span class="badge"><Icon id="camera" size={0.9} white /><T id="scoreboard.ocr_live" /></span>{/if}
         {#if customOrder}
             <button class="resetOrder" data-title={translateText("scoreboard.macros_reset_order_tip")} on:click={() => setMacroOrder(scoreboard.id, [])}>
@@ -141,11 +181,21 @@
                 <T id="scoreboard.macros_reset_order" />
             </button>
         {/if}
+        <button class="resetOrder" class:active={settingUp} data-title="Pick the teams and reset everything for the next game" on:click={() => (settingUp = !settingUp)}>
+            <Icon id="add" white />
+            New game
+        </button>
         <button class="toggle" class:on={showing} on:click={() => toggleScoreboard(scoreboard.id)}>
             <Icon id={showing ? "hide" : "play"} size={1.3} white />
             <T id={showing ? "scoreboard.hide" : "scoreboard.show"} />
         </button>
     </header>
+
+    {#if settingUp}
+        <MacroNewGame {scoreboard} on:close={() => (settingUp = false)} />
+    {/if}
+
+    <MacroGameStates {scoreboard} />
 
     <div class="groups">
         {#each groups as group (group.fields[0].field.id)}
@@ -155,6 +205,7 @@
                 class="group"
                 class:pair={group.fields.length > 1}
                 class:dragging={dragKey === key}
+                class:selected={$selectedMacroBox?.scoreboardId === scoreboard.id && $selectedMacroBox?.key === key}                on:mousedown={() => select(group)}
                 class:dropBefore={dropTarget?.key === key && !dropTarget.after}
                 class:dropAfter={dropTarget?.key === key && dropTarget.after}
                 draggable="true"
@@ -172,6 +223,15 @@
                         </div>
                     {/each}
                 </div>
+                {#if group.fields.some(({ field }) => isPossessionField(field))}
+                    {@const gap = getPossessionGap(scoreboard.scoreboard)}
+                    <div class="gap" data-title="Space between the team name and the possession marker">
+                        <span>Gap from name</span>
+                        <button on:click={() => setPossessionGap(scoreboard.id, gap - 2)}>−</button>
+                        <span class="gapValue">{gap}px</span>
+                        <button on:click={() => setPossessionGap(scoreboard.id, gap + 2)}>+</button>
+                    </div>
+                {/if}
             </div>
         {/each}
     </div>
@@ -198,6 +258,8 @@
     }
     h2 {
         flex: 1;
+        display: flex;
+        min-width: 0;
         font-size: 1.4em;
     }
     .badge {
@@ -256,6 +318,12 @@
         position: relative;
         cursor: grab;
     }
+    .group {
+        border: 2px solid transparent;
+    }
+    .group.selected {
+        border-color: var(--secondary);
+    }
     .group.dragging {
         opacity: 0.35;
     }
@@ -277,6 +345,35 @@
         right: -6px;
     }
 
+    .gap {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-size: 0.85em;
+        opacity: 0.85;
+    }
+    .gap button {
+        width: 34px;
+        height: 30px;
+        font-size: 1.2em;
+        font-weight: bold;
+        font-family: inherit;
+        color: var(--text);
+        background-color: var(--primary-darker);
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+    }
+    .gap button:hover {
+        background-color: var(--hover);
+    }
+    .gapValue {
+        min-width: 44px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+    }
+
     .resetOrder {
         display: flex;
         align-items: center;
@@ -289,6 +386,9 @@
         border: none;
         border-radius: 6px;
         cursor: pointer;
+    }
+    .resetOrder.active {
+        outline: 2px solid var(--secondary);
     }
     .resetOrder:hover {
         background-color: var(--hover);

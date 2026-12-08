@@ -4,6 +4,7 @@
     import T from "../helpers/T.svelte"
     import { getScoreboards, hideScoreboard, isScoreboardShowing, toggleScoreboard } from "../drawer/scoreboard/scoreboard"
     import { getTickers } from "../drawer/scoreboard/ticker"
+    import MacroName from "./MacroName.svelte"
 
     // left panel: every graphic with a quick show/hide, plus hide all
     $: graphics = [...getScoreboards($overlays).map((a) => ({ ...a, icon: "game" })), ...getTickers($overlays).map((a) => ({ ...a, icon: "scrolling" }))]
@@ -24,10 +25,12 @@
     {#each graphics as graphic (graphic.id)}
         {@const showing = isScoreboardShowing(graphic.id, $outputs)}
         <div class="row" class:showing>
-            <button class="name" on:click={() => jumpTo(graphic.id)}>
-                <Icon id={graphic.icon} white />
-                <span>{graphic.name}</span>
-            </button>
+            <div class="name">
+                <button class="jump" title="Go to its controls" on:click={() => jumpTo(graphic.id)}>
+                    <Icon id={graphic.icon} white />
+                </button>
+                <MacroName id={graphic.id} name={graphic.name} />
+            </div>
             <button class="toggle" class:on={showing} title={showing ? "Hide" : "Show"} on:click={() => toggleScoreboard(graphic.id)}>
                 <Icon id={showing ? "hide" : "play"} white />
             </button>
@@ -89,13 +92,17 @@
 
     .name {
         flex: 1;
-        padding: 10px;
-        overflow: hidden;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 6px;
+        min-width: 0;
+        border-radius: 5px;
+        background-color: var(--primary-darker);
     }
-    .name span {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+    .jump {
+        padding: 4px;
+        background: none;
     }
     .toggle {
         width: 48px;

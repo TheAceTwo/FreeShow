@@ -142,7 +142,9 @@ function startRestListener(PORT: number) {
         // ?action=ACTION_ID&data={}
         if (!data.action && req.query.action) {
             try {
-                data = { action: req.query.action, ...JSON.parse((req.query.data || "{}") as string) }
+                // other query values are passed on too (?action=scoreboard_score&side=home&amount=6), so Companion/Stream Deck URLs stay simple
+                const { action: _action, data: _data, auth: _a, password: _p, token: _t, key: _k, apiKey: _ak, ...rest } = req.query as { [key: string]: any }
+                data = { ...rest, action: req.query.action, ...JSON.parse((req.query.data || "{}") as string) }
             } catch (err) {
                 data = { action: req.query.action }
             }

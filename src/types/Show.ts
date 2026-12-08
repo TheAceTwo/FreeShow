@@ -567,6 +567,7 @@ export interface ScoreboardField {
     buttons?: number[] // quick increment buttons for number fields (default: [1])
     presets?: string[] // quick values for text fields
     group?: string // toggle fields: turning one on turns the others in the same group off
+    banner?: "flag" | "timeout" // game state banner toggles (timeout: the variable text is the side, "home"/"away")
 }
 export interface ScoreboardData {
     background: string // path to the background image
@@ -574,6 +575,10 @@ export interface ScoreboardData {
     outputId?: string // output to show the scoreboard on ("" = all active outputs)
     ocr?: ScoreboardOcrConfig // read values from a camera pointed at a real scoreboard
     macroOrder?: string[] // order of the control boxes on the Macros page (box keys)
+    possessionGap?: number // px between the team name and the possession marker (when they share a line)
+    finalState?: boolean // "Final" in the period field swaps the clock for a FINAL label
+    lastPeriod?: string // period before Final, to go back when Final is turned off
+    fadeMs?: number // fade time for the game state banners
 }
 
 // "number": digits → score, "clock": digits → timer, "text": raw reading (e.g. period), "light": lit/unlit → indicator

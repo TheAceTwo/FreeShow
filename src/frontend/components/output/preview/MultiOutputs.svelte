@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
-    import { activePage, activeRecording, activeStyle, audioChannelsData, dictionary, outputs, rtmpStatus, selected, settingsTab, special, streamStats, styles, templates, toggleOutputEnabled } from "../../../stores"
+    import { activePage, activeRecording, activeStyle, audioChannelsData, dictionary, outputs, overlays, rtmpStatus, selected, settingsTab, special, streamStats, styles, templates, toggleOutputEnabled } from "../../../stores"
+    import { getLiveGraphicsBounds, type Bounds } from "../../macros/liveBounds"
     import { translateText } from "../../../utils/language"
     import AudioMeter from "../../drawer/audio/AudioMeter.svelte"
     import { stopMediaRecorder } from "../../drawer/live/recorder"
@@ -21,6 +22,36 @@
     $: allEnabledOuts = sortObject(sortByName(keysToID($outputs).filter((a) => a.enabled)), "stageOutput")
     $: outs = allEnabledOuts.length > 1 ? allEnabledOuts.filter((a) => !a.hideFromPreview) : allEnabledOuts
     $: hiddenOuts = allEnabledOuts.length > 1 ? allEnabledOuts.filter((a) => a.hideFromPreview) : []
+
+    // MACROS PAGE: zoom the preview in on the live graphics (scorebug, ticker) instead of the whole frame
+    $: cropAvailable = $activePage === "macros" && !fullscreen
+    $: cropOn = cropAvailable && !$special.macrosFullPreview
+    let cropBounds: { [outputId: string]: Bounds | null } = {}
+    let cropRequest = 0
+    $: if (cropOn) updateCrop(outs, $overlays)
+    async function updateCrop(list: typeof outs, allOverlays: typeof $overlays) {
+        const request = ++cropRequest
+        const result: typeof cropBounds = {}
+        for (const output of list) {
+            result[output.id] = output.stageOutput ? null : await getLiveGraphicsBounds(output.out?.overlays || [], allOverlays, getOutputResolution(output.id))
+        }
+        if (request === cropRequest) cropBounds = result
+    }
+    function cropStyles(outputId: string, bounds: typeof cropBounds, on: boolean) {
+        const crop = on ? bounds[outputId] : null
+        if (!crop) return { outer: "display: contents;", inner: "display: contents;" }
+        const res = getOutputResolution(outputId)
+        return {
+            outer: `position: relative; overflow: hidden; width: 100%; aspect-ratio: ${crop.width} / ${crop.height}; background-color: black;`,
+            inner: `position: absolute; width: ${(res.width / crop.width) * 100}%; height: ${(res.height / crop.height) * 100}%; left: ${(-crop.x / crop.width) * 100}%; top: ${(-crop.y / crop.height) * 100}%;`
+        }
+    }
+    function toggleCrop() {
+        special.update((a) => {
+            a.macrosFullPreview = !a.macrosFullPreview
+            return a
+        })
+    }
 
     $: maxColumns = Math.max(1, outs.length)
     $: gridColumns = allEnabledOuts.length > 1 ? Math.min($special.outputPreviewGrid || 2, maxColumns) : 1
@@ -260,6 +291,7 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         {@const styleTemplate = isScriptureOutput ? style.templateScripture : style.template}
         {@const isMuted = $audioChannelsData[`channel_${output.id}`]?.isMuted}
         {@const isNetworkOutput = output.ndi || output.omt || output.webrtc || output.rtmp}
+        {@const crop = cropStyles(output.id, cropBounds, cropOn)}
 
         <div id={output.id} class="outputPreview output_button context #output_preview" class:drop-target={!fullscreen && dragOverOutputId === output.id} on:dragover={(e) => handleDragOver(e, output.id)} on:dragleave={(e) => handleDragLeave(e, output.id)} on:drop={(e) => handleDrop(e, output.id)} style={fullscreen ? (fullscreenId === output.id ? "display: contents;" : "opacity: 0;position: absolute;") : outs.length > 1 ? `width: ${100 / gridColumns}%;` : "display: contents;"}>
             {#if !fullscreen && allEnabledOuts.length > 1}
@@ -267,7 +299,17 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
             {/if}
 
             <div class="previewContainer" style={outs.length > 1 && gridColumns > 1 && !fullscreen ? `border: 2px solid ${output?.color};border-top: 0;` : ""}>
-                <PreviewOutput outputId={output.id} {disableTransitions} disabled={outs.length > 1 && !fullscreen && !output?.active} {fullscreen} />
+                <div style={crop.outer}>
+                    <div style={crop.inner}>
+                        <PreviewOutput outputId={output.id} {disableTransitions} disabled={outs.length > 1 && !fullscreen && !output?.active} {fullscreen} />
+                    </div>
+                </div>
+
+                {#if cropAvailable}
+                    <button class="cropToggle" data-title={$special.macrosFullPreview ? "Zoom in on the live graphics" : "Show the full frame"} on:click={toggleCrop}>
+                        <Icon id={$special.macrosFullPreview ? "zoomIn" : "zoomOut"} size={0.9} white />
+                    </button>
+                {/if}
 
                 <!-- BADGES (LIVE / REC) -->
                 {#if !fullscreen}
@@ -496,6 +538,23 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         border-radius: 2px;
         pointer-events: none;
         z-index: 10;
+    }
+
+    .cropToggle {
+        position: absolute;
+        top: 3px;
+        right: 3px;
+        z-index: 11;
+        display: flex;
+        padding: 3px;
+        border: 1px solid var(--primary-lighter);
+        border-radius: 3px;
+        background-color: rgb(0 0 0 / 0.7);
+        opacity: 0.7;
+        cursor: pointer;
+    }
+    .cropToggle:hover {
+        opacity: 1;
     }
 
     /* BADGES (LIVE / REC) */
