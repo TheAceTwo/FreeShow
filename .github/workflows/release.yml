@@ -1,6 +1,7 @@
 name: Release
-# Builds the Windows installer and publishes it as a GitHub release on this fork.
-# Installed copies check these releases and update themselves on the next close.
+# Builds Windows and Mac installers and publishes them as one GitHub release on this fork.
+# Installed Windows copies update themselves on the next close; Mac copies show a "new version" popup
+# (Mac updates itself too once Apple signing secrets are added, see the Mac job).
 # Run it from the Actions tab: "Release" -> "Run workflow", and give a version higher than the last release.
 on:
   workflow_dispatch:
@@ -13,19 +14,28 @@ permissions:
   contents: write
 
 jobs:
-  publish_windows:
-    name: "Publish Windows"
-    runs-on: windows-2022
-
+  # one draft release that every build uploads into, published at the end once all builds succeed
+  create_draft:
+    name: "Create draft release"
+    runs-on: ubuntu-latest
     steps:
-      - name: Check version
-        shell: bash
+      - name: Check version and create draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
         run: |
-          if ! [[ "${{ inputs.version }}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Version must look like 1.6.9 (prerelease versions are not offered as auto updates)"
             exit 1
           fi
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "v$VERSION" --notes "FreeShow $VERSION"
 
+  publish_windows:
+    name: "Publish Windows"
+    needs: create_draft
+    runs-on: windows-2022
+
+    steps:
       - name: Check out Git repository
         uses: actions/checkout@v5
 
@@ -40,7 +50,69 @@ jobs:
       - name: Set version
         run: npm version ${{ inputs.version }} --no-git-tag-version --allow-same-version
 
-      - name: Build and release app
+      - name: Build and upload
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EP_DRAFT: "true"
         run: npm run release
+
+  publish_mac:
+    name: "Publish MacOS"
+    needs: create_draft
+    runs-on: macos-latest
+
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v5
+
+      - name: Install Node.js and NPM
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # Change Python version: https://github.com/nodejs/node-gyp/issues/2869
+      - name: Install Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install node-gyp
+        run: npm install -g node-gyp
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install dmg-license
+        run: npm i dmg-license
+
+      - name: Set version
+        run: npm version ${{ inputs.version }} --no-git-tag-version --allow-same-version
+
+      # Without the Apple secrets the app is ad-hoc signed and not notarized: it runs, but can't update itself.
+      # To sign (and get Mac auto-updates), add these repository secrets from an Apple Developer account:
+      # CSC_LINK, CSC_KEY_PASSWORD, APPLEID, APPLEIDPASS, APPLETEAMID
+      - name: Build and upload
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EP_DRAFT: "true"
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLEID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLEIDPASS }}
+          APPLE_TEAM_ID: ${{ secrets.APPLETEAMID }}
+        run: |
+          if [ -z "$CSC_LINK" ]; then
+            unset CSC_LINK CSC_KEY_PASSWORD
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
+          npm run release
+
+  publish_release:
+    name: "Publish release"
+    needs: [publish_windows, publish_mac]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "v${{ inputs.version }}" --repo "$GITHUB_REPOSITORY" --draft=false --latest
