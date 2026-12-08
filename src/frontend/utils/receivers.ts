@@ -1,5 +1,5 @@
 import { get } from "svelte/store"
-import { CLOUD, CONTROLLER, NDI, OMT, OUTPUT, OUTPUT_STREAM, REMOTE, STAGE } from "../../types/Channels"
+import { CLOUD, CONTROLLER, NDI, OMT, OUTPUT, OUTPUT_STREAM, REMOTE, SCOREBOARD, STAGE } from "../../types/Channels"
 import type { ClientMessage } from "../../types/Socket"
 import { AudioMicrophone } from "../audio/audioMicrophone"
 import { MIN_DB } from "../audio/dBUtils"
@@ -99,6 +99,7 @@ export function remoteListen() {
     window.api.receive(STAGE, (msg: ClientMessage) => client(STAGE, msg))
     window.api.receive(CONTROLLER, (msg: ClientMessage) => client(CONTROLLER, msg))
     window.api.receive(OUTPUT_STREAM, (msg: ClientMessage) => client(OUTPUT_STREAM, msg))
+    window.api.receive(SCOREBOARD, (msg: ClientMessage) => client(SCOREBOARD, msg))
 }
 
 // OUTPUT

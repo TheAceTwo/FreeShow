@@ -1,5 +1,5 @@
 import { get } from "svelte/store"
-import { CONTROLLER, REMOTE, STAGE } from "../../types/Channels"
+import { CONTROLLER, REMOTE, SCOREBOARD, STAGE } from "../../types/Channels"
 import type { ClientMessage, Clients } from "../../types/Socket"
 import { API_ACTIONS } from "../components/actions/api"
 import { checkWindowCapture } from "../components/helpers/output"
@@ -7,6 +7,7 @@ import { connections, serverData, shows } from "../stores"
 import { isMainWindow } from "./common"
 import { receiveCONTROLLER } from "./controllerTalk"
 import { receiveREMOTE } from "./remoteTalk"
+import { receiveSCOREBOARD } from "./scoreboardTalk"
 import { receiveSTAGE } from "./stageTalk"
 
 export function filterObjectArray(object: any, keys: string[], filter: null | string = null) {
@@ -110,6 +111,9 @@ export async function sendData(id: Clients, msg: ClientMessage, check = false) {
     } else if (id === CONTROLLER) {
         if (!receiveCONTROLLER[channel]) return console.info("UNKNOWN CHANNEL:", channel)
         msg = receiveCONTROLLER[channel](msg)
+    } else if (id === SCOREBOARD) {
+        if (!receiveSCOREBOARD[channel]) return console.info("UNKNOWN CHANNEL:", channel)
+        msg = receiveSCOREBOARD[channel](msg)
     }
 
     // let ids: string[] = []

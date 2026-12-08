@@ -19,6 +19,7 @@ import { receiveOUTPUTasOUTPUT, remoteListen, setupMainReceivers } from "./recei
 import { renderSignatureHook } from "./renderSignature"
 import { destroy, receive, send, setBeforeOutputSend } from "./request"
 import { save, unsavedUpdater } from "./save"
+import { scoreboardSubscriber } from "./scoreboardTalk"
 import { initImeGuards } from "./shortcuts"
 
 let initialized = false
@@ -77,6 +78,7 @@ async function startupMain() {
     // before storeSubscriber, so the signatures see every message
     setBeforeOutputSend(renderSignatureHook)
     storeSubscriber()
+    scoreboardSubscriber()
     remoteListen()
 
     const hasProfiles = Object.keys(get(profiles)).filter((a) => a !== "admin").length > 0

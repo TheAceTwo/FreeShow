@@ -14,6 +14,7 @@
     import Shows from "./pages/Shows.svelte"
     import Templates from "./pages/Templates.svelte"
     import Variables from "./pages/Variables.svelte"
+    import Scoreboards from "./scoreboard/Scoreboards.svelte"
     import Timers from "./timers/Timers.svelte"
 
     export let id: string
@@ -72,6 +73,8 @@
             <Timers {searchValue} />
         {:else if active === "variables"}
             <Variables {searchValue} />
+        {:else if active === "scoreboards"}
+            <Scoreboards {searchValue} />
         {:else if active === "scenes"}
             <Scenes {searchValue} />
         {:else if active === "interactions"}

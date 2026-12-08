@@ -551,6 +551,26 @@ export interface Overlay {
     actions?: any[]
     placeUnderSlide?: boolean
     displayDuration?: number
+    scoreboard?: ScoreboardData // set when this overlay is a scoreboard
+}
+
+// SCOREBOARD
+
+export type ScoreboardFieldType = "number" | "text" | "timer" | "toggle"
+export interface ScoreboardField {
+    id: string
+    name: string
+    type: ScoreboardFieldType
+    variableId?: string // number, text & toggle fields (toggle = text variable that is enabled/disabled)
+    timerId?: string // timer fields
+    buttons?: number[] // quick increment buttons for number fields (default: [1])
+    presets?: string[] // quick values for text fields
+    group?: string // toggle fields: turning one on turns the others in the same group off
+}
+export interface ScoreboardData {
+    background: string // path to the background image
+    fields: ScoreboardField[]
+    outputId?: string // output to show the scoreboard on ("" = all active outputs)
 }
 
 export interface Templates {

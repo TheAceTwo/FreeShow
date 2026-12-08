@@ -8,7 +8,8 @@ export const servers = {
     remote: { typescript: true },
     stage: { typescript: true },
     controller: { typescript: true },
-    output_stream: { typescript: true }
+    output_stream: { typescript: true },
+    scoreboard: { typescript: true }
 }
 
 // Copy static files for the server

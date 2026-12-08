@@ -93,6 +93,8 @@
                   ]
               ]),
 
+        ...(variablesAccess.global === "none" ? [] : [[{ id: "scoreboards", label: "tabs.scoreboards", icon: "game" }]]),
+
         ...(scenesAccess.global === "none" ? [] : [[{ id: "scenes", label: "tabs.scenes", icon: "scene" }]]),
 
         [{ id: "interactions", label: "tabs.interactions", icon: "game" }],

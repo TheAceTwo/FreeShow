@@ -13,7 +13,7 @@ import { toApp } from "./index"
 import { OutputHelper } from "./output/OutputHelper"
 import { doesPathExist } from "./utils/files"
 
-type ServerName = "REMOTE" | "STAGE" | "CONTROLLER" | "OUTPUT_STREAM"
+type ServerName = "REMOTE" | "STAGE" | "CONTROLLER" | "OUTPUT_STREAM" | "SCOREBOARD"
 interface ServerValues {
     port: number
     server: http.Server
@@ -27,7 +27,8 @@ const serverPorts: { [key in ServerName]: number } = {
     REMOTE: 5510,
     STAGE: 5511,
     CONTROLLER: 5512,
-    OUTPUT_STREAM: 5513
+    OUTPUT_STREAM: 5513,
+    SCOREBOARD: 5514
     // CAM: 5513,
 }
 
