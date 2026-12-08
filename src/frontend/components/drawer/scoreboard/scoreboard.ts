@@ -5,7 +5,7 @@ import { activeTimers, outputs, overlays, timers, variables } from "../../../sto
 import { translateText } from "../../../utils/language"
 import { clone, keysToID, sortByName } from "../../helpers/array"
 import { encodeFilePath } from "../../helpers/media"
-import { getAllActiveOutputs, getResolution, setOutput } from "../../helpers/output"
+import { getAllActiveOutputs, getFirstActiveOutput, getOutputResolution, setOutput } from "../../helpers/output"
 import { getVariableNameId } from "../../helpers/showActions"
 import { joinTimeBig } from "../../helpers/time"
 import { getCurrentTimerValue, playPauseGlobal, resetTimer } from "../timers/timers"
@@ -104,9 +104,14 @@ function getImageSize(path: string): Promise<{ width: number; height: number } |
     })
 }
 
+// output size in pixels (getResolution only gives the aspect ratio when the output style has no resolution set)
+function getCanvasSize() {
+    return getOutputResolution(getFirstActiveOutput()?.id || "")
+}
+
 /** where the background image is placed, and the area the fields should be laid out in */
 async function getBackgroundLayout(path: string): Promise<{ background: Box; area: Box }> {
-    const resolution = getResolution()
+    const resolution = getCanvasSize()
     const full = { x: 0, y: 0, width: resolution.width, height: resolution.height }
     // for a full frame graphic we can't know where the bug is drawn, assume a lower third band
     const lowerThird = { x: resolution.width * 0.2, y: resolution.height * 0.78, width: resolution.width * 0.6, height: resolution.height * 0.1 }
@@ -268,7 +273,7 @@ export function addField(overlayId: string, type: ScoreboardFieldType, name = ""
     if (options.group) field.group = options.group
 
     // default placement: the middle of the output
-    const resolution = getResolution()
+    const resolution = getCanvasSize()
     const defaultSize = type === "number" ? { width: 360, height: 180 } : { width: 480, height: 120 }
     const box = options.box || { x: resolution.width / 2 - defaultSize.width / 2, y: resolution.height / 2 - defaultSize.height / 2, ...defaultSize }
     const fontSize = options.fontSize || (type === "number" ? 120 : 80)
