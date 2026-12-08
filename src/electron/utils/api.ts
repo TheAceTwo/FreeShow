@@ -257,14 +257,15 @@ async function receivedData(data: any = {}, log: (...msg: any[]) => void): Promi
     if (!data?.action) return log("Received message from client, but missing 'action' key.", true)
     log(`Received action ${String(data.action)}`)
 
-    const get = data.action.startsWith("get_")
+    // "design_" actions (FreeShow MCP connector) also return data
+    const get = data.action.startsWith("get_") || data.action.startsWith("design_")
     if (get) data.returnId = uid(5)
 
     sendToMain(ToMain.API_TRIGGER2, data)
 
     if (!data.returnId) return
 
-    const returnData = await waitUntilValueIsDefined(() => returnDataObj[data.returnId], 50, 10000)
+    const returnData = await waitUntilValueIsDefined(() => returnDataObj[data.returnId], 50, data.action.startsWith("design_") ? 20000 : 10000)
     delete returnDataObj[data.returnId]
     log(`Sending data ${String(data.action)}`)
     return returnData

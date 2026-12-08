@@ -91,6 +91,7 @@ import {
     updateVolumeValues,
     videoSeekTo
 } from "./apiHelper"
+import { designCreate, designCreateScoreboard, designCreateShow, designDelete, designGet, designGetShow, designList, designPreview, designSave, designSetSlide, designUpdate } from "./apiDesign"
 import { oscToAPI } from "./apiOSC"
 import { emitData } from "./emitters"
 import { sendRestCommandSync } from "./rest"
@@ -440,7 +441,20 @@ export const API_ACTIONS = {
     get_thumbnail: (data: API_media) => getThumbnail(data),
     get_slide_thumbnail: (data: API_slide_thumbnail) => getSlideThumbnail(data),
     get_pdf_thumbnails: (data: API_media) => getPDFThumbnails(data),
-    get_cleared: () => getClearedState()
+    get_cleared: () => getClearedState(),
+
+    // DESIGN (used by the FreeShow MCP connector, always returns data)
+    design_list: () => designList(),
+    design_get: (data: any) => designGet(data),
+    design_create: (data: any) => designCreate(data),
+    design_update: (data: any) => designUpdate(data),
+    design_delete: (data: any) => designDelete(data),
+    design_create_show: (data: any) => designCreateShow(data),
+    design_get_show: (data: any) => designGetShow(data),
+    design_set_slide: (data: any) => designSetSlide(data),
+    design_create_scoreboard: (data: any) => designCreateScoreboard(data),
+    design_preview: (data: any) => designPreview(data),
+    design_save: () => designSave()
 }
 
 /// RECEIVER / SENDER ///

@@ -1,0 +1,18 @@
+{
+    "name": "freeshow-mcp",
+    "version": "1.0.0",
+    "description": "MCP connector that lets Claude design overlays, templates, slides and scoreboards in FreeShow",
+    "type": "module",
+    "main": "index.mjs",
+    "bin": {
+        "freeshow-mcp": "index.mjs"
+    },
+    "scripts": {
+        "start": "node index.mjs"
+    },
+    "license": "GPL-3.0",
+    "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.32.2",
+        "zod": "^3.25.76"
+    }
+}
