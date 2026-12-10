@@ -427,6 +427,7 @@
     },
     "tabs": {
         "scoreboards": "Scoreboards",
+        "tickers": "Tickers",
         "shows": "Shows",
         "shows_info": "A show is made up of slides; it can be a song, presentation, media, scripture, and more.",
         "media": "Media",
@@ -1782,6 +1783,10 @@
         "ticker_speed": "Scroll speed (px/s)",
         "ticker_label": "Label",
         "ticker_divider": "Between items",
+        "ticker_font": "Font",
+        "ticker_font_size": "Text size",
+        "ticker_label_box": "Label box",
+        "ticker_label_box_tip": "Show the label box (e.g. SCORES). When off, the scores scroll across its space.",
         "ticker_count": "Max items",
         "ticker_delete": "Delete ticker",
         "ticker_delete_confirm": "Delete the ticker \"{}\"?",

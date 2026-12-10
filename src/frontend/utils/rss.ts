@@ -161,7 +161,18 @@ export interface FeedStyle {
     styleFinals?: boolean // FINAL badge, winner bright, loser dimmed, live status highlighted
     segments?: boolean // group games by classification with a header card (7A, 6A...)
     sponsor?: string // a sponsor card at the start of the crawl
-    accentColor?: string // badge/card color
+    accentColor?: string // default for the badge/card colors below
+    // editable in the overlay editor (ticker styling)
+    finalBackground?: string
+    finalColor?: string
+    liveColor?: string
+    loserOpacity?: number // 0-1
+    classBackground?: string
+    classColor?: string
+    sponsorBackground?: string
+    sponsorColor?: string
+    cardRadius?: number // px
+    cardBold?: boolean
 }
 
 export function convertRSSToString(data: RSSjson | null, divider?: string, count = 5, style: FeedStyle = {}) {
@@ -184,8 +195,16 @@ function escapeHTML(value: string) {
     return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
 
-function card(text: string, background: string, color = "#000000") {
-    return `<span style="display:inline-block;background:${background};color:${color};padding:0 0.45em;border-radius:0.15em;font-weight:900;letter-spacing:0.05em;line-height:1.15;">${escapeHTML(text)}</span>`
+// style values come from the feed settings, keep them from breaking out of the style attribute
+function cssValue(value: string | number | undefined, fallback: string) {
+    const text = String(value ?? "").trim()
+    return text && !/["<>;]/.test(text) ? text : fallback
+}
+
+function card(text: string, background: string, color: string, style: FeedStyle) {
+    const radius = style.cardRadius !== undefined && !isNaN(Number(style.cardRadius)) ? `${Number(style.cardRadius)}px` : "0.15em"
+    const weight = style.cardBold === false ? "normal" : "900"
+    return `<span style="display:inline-block;background:${cssValue(background, DEFAULT_ACCENT)};color:${cssValue(color, "#000000")};padding:0 0.45em;border-radius:${radius};font-weight:${weight};letter-spacing:0.05em;line-height:1.15;">${escapeHTML(text)}</span>`
 }
 
 /** "AAAAAAA" → "7A", "A Division I" stays */
@@ -201,7 +220,8 @@ function classRank(classification: string) {
 }
 
 function formatStyledGame(game: GameData, style: FeedStyle) {
-    const accent = style.accentColor || DEFAULT_ACCENT
+    const accent = cssValue(style.accentColor, DEFAULT_ACCENT)
+    const loserOpacity = Math.max(0, Math.min(1, Number(style.loserOpacity ?? 0.6)))
     const away = escapeHTML(game.away.name)
     const home = escapeHTML(game.home.name)
     const status = game.status.trim()
@@ -217,19 +237,19 @@ function formatStyledGame(game: GameData, style: FeedStyle) {
     const isFinal = /final/i.test(status)
     const awayScore = Number(game.away.score)
     const homeScore = Number(game.home.score)
-    const dim = (text: string, lost: boolean) => (lost ? `<span style="opacity:0.6;">${text}</span>` : text)
+    const dim = (text: string, lost: boolean) => (lost && loserOpacity < 1 ? `<span style="opacity:${loserOpacity};">${text}</span>` : text)
     const awayText = dim(`${away} ${escapeHTML(game.away.score)}`, isFinal && awayScore < homeScore)
     const homeText = dim(`${home} ${escapeHTML(game.home.score)}`, isFinal && homeScore < awayScore)
 
     // FINAL (or FINAL/OT) gets a badge, a live game shows its quarter/time in the accent color
-    const statusText = !status ? "" : isFinal ? card(status.toUpperCase(), accent) : `<span style="color:${accent};">${escapeHTML(status)}</span>`
+    const statusText = !status ? "" : isFinal ? card(status.toUpperCase(), style.finalBackground || accent, style.finalColor || "#000000", style) : `<span style="color:${cssValue(style.liveColor, accent)};">${escapeHTML(status)}</span>`
     return `${awayText}, ${homeText}${statusText ? " " + statusText : ""}`
 }
 
 function formatStyledScores(items: RSSItem[], divider: string, style: FeedStyle) {
-    const accent = style.accentColor || DEFAULT_ACCENT
+    const accent = cssValue(style.accentColor, DEFAULT_ACCENT)
     const parts: string[] = []
-    if (style.sponsor?.trim()) parts.push(card(style.sponsor.trim(), "#ffffff", "#000000"))
+    if (style.sponsor?.trim()) parts.push(card(style.sponsor.trim(), style.sponsorBackground || "#ffffff", style.sponsorColor || "#000000", style))
 
     if (!style.segments) {
         parts.push(items.map((item) => (item.game ? formatStyledGame(item.game, style) : escapeHTML(item.title))).join(divider))
@@ -250,7 +270,7 @@ function formatStyledScores(items: RSSItem[], divider: string, style: FeedStyle)
     groups.sort((a, b) => a.rank - b.rank)
 
     groups.forEach((group) => {
-        const header = group.label ? card(group.label, accent) + "&nbsp;&nbsp;&nbsp;" : ""
+        const header = group.label ? card(group.label, style.classBackground || accent, style.classColor || "#000000", style) + "&nbsp;&nbsp;&nbsp;" : ""
         parts.push(header + group.games.join(divider))
     })
     return parts.join(divider)

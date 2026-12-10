@@ -12,7 +12,9 @@
     import Zoomed from "../../slide/Zoomed.svelte"
     import { isScoreboardShowing, toggleScoreboard } from "./scoreboard"
     import MaterialFilePicker from "../../inputs/MaterialFilePicker.svelte"
-    import { deleteTicker, getTickerBackground, getTickerFeed, getTickerLabel, getTickerSpeed, setTickerBackground, setTickerFeed, setTickerLabel, setTickerSpeed, type TickerOverlay } from "./ticker"
+    import MaterialFontDropdown from "../../inputs/MaterialFontDropdown.svelte"
+    import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
+    import { deleteTicker, getTickerBackground, getTickerFeed, getTickerFont, getTickerLabel, getTickerSpeed, isTickerLabelVisible, setTickerBackground, setTickerFeed, setTickerFont, setTickerLabel, setTickerLabelVisible, setTickerSpeed, type TickerOverlay } from "./ticker"
 
     export let ticker: TickerOverlay
 
@@ -24,6 +26,8 @@
     $: speed = getTickerSpeed(ticker)
     $: label = getTickerLabel(ticker)
     $: background = getTickerBackground(ticker)
+    $: font = getTickerFont(ticker)
+    $: labelVisible = isTickerLabelVisible(ticker)
 
     const imageFilter = { name: "Image", extensions: ["png", "webp", "jpg", "jpeg", "gif", "svg"] }
 
@@ -88,6 +92,13 @@
                 <MaterialTextInput label="scoreboard.ticker_divider" value={feed.divider ?? " | "} on:change={(e) => setTickerFeed(ticker.id, { divider: e.detail })} />
                 <MaterialNumberInput label="scoreboard.ticker_count" value={feed.count || 100} min={1} max={1000} on:change={(e) => setTickerFeed(ticker.id, { count: e.detail })} />
             </div>
+            <div class="row">
+                <MaterialFontDropdown label="scoreboard.ticker_font" value={font.family} style="flex: 2;" on:change={(e) => setTickerFont(ticker.id, { family: e.detail })} />
+                <MaterialNumberInput label="scoreboard.ticker_font_size" value={font.size || 32} min={8} max={300} step={2} on:change={(e) => setTickerFont(ticker.id, { size: e.detail })} />
+            </div>
+            {#if label}
+                <MaterialToggleSwitch label="scoreboard.ticker_label_box" title="scoreboard.ticker_label_box_tip" checked={labelVisible} on:change={(e) => setTickerLabelVisible(ticker.id, e.detail)} />
+            {/if}
         {/if}
         <p class="tip"><T id="scoreboard.ticker_tip" /></p>
     </div>

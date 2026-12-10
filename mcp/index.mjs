@@ -495,10 +495,11 @@ tool(
             "toggle {field, side, state}; possession {side: home|away|toggle|none}; " +
             "clock {do: start|stop|toggle|reset|set|add, time 'm:ss' | seconds}; " +
             "flag {state}; timeout {side, use (default true: also takes one of their timeouts), state false hides}; final {state}; " +
+            "touchdown {side} plays the full screen touchdown effect (fades out after its duration; pressing again while up clears it), {duration: seconds} sets how long it stays, {rebuild: true} lays it over the scorebug again (replaces editor changes); touchdown_clear fades it out very fast; " +
             "show; hide; visibility {state}; undo {field, side}; new_game {home, away (saved team names), keepTeams}. " +
             "Fields can be given by role (score, team, record, rank, possession, timeouts, clock, period, down, label) or name. States: true/false, or leave out to toggle.",
         inputSchema: {
-            action: z.enum(["score", "number", "text", "preset", "down", "quarter", "timeouts", "toggle", "possession", "clock", "flag", "timeout", "final", "show", "hide", "visibility", "undo", "new_game"]),
+            action: z.enum(["score", "number", "text", "preset", "down", "quarter", "timeouts", "toggle", "possession", "clock", "flag", "timeout", "final", "touchdown", "touchdown_clear", "show", "hide", "visibility", "undo", "new_game"]),
             scoreboard: z.string().optional().describe("Scoreboard id or name (default: the one on screen)"),
             params: z.record(z.any()).optional().describe('e.g. { "side": "home", "amount": 6 } or { "do": "set", "time": "8:00" }')
         }
@@ -508,6 +509,23 @@ tool(
         // the change applies right away, then read back the values
         await new Promise((resolve) => setTimeout(resolve, 300))
         return text(await callDesign("get_scoreboard", args.scoreboard ? { scoreboard: args.scoreboard } : {}))
+    }
+)
+
+tool(
+    "ticker_speed",
+    {
+        title: "Set ticker scroll speed",
+        description: "Set how fast a ticker (score crawl) scrolls, in pixels per second (10-1000, normal is about 120). Give value for an exact speed or amount to speed up/slow down.",
+        inputSchema: {
+            ticker: z.string().optional().describe("Ticker id or name (default: the one on screen)"),
+            value: z.number().min(10).max(1000).optional(),
+            amount: z.number().optional().describe("e.g. 20 faster, -20 slower")
+        }
+    },
+    async (args) => {
+        await callFreeShow("ticker_speed", args)
+        return text(`Ticker speed ${args.value !== undefined ? `set to ${args.value}` : `changed by ${args.amount ?? 10}`} px/s.`)
     }
 )
 

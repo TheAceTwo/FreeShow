@@ -47,4 +47,14 @@ describe("score ticker formatting", () => {
         expect(order.every((index) => index > -1)).toBe(true)
         expect([...order].sort((a, b) => a - b)).toEqual(order)
     })
+
+    it("uses the colors set in the editor and ignores unsafe values", () => {
+        const text = convertRSSToString(feed as any, " | ", 100, { styleFinals: true, segments: true, finalBackground: "#ff0000", finalColor: "#ffffff", classBackground: "linear-gradient(90deg, #111, #333)", loserOpacity: 0.3, cardRadius: 10, liveColor: 'red;"><script>' })
+        expect(text).toContain("background:#ff0000;color:#ffffff;")
+        expect(text).toContain("background:linear-gradient(90deg, #111, #333);")
+        expect(text).toContain("opacity:0.3;")
+        expect(text).toContain("border-radius:10px;")
+        expect(text).not.toContain("<script>")
+        expect(text).toContain('<span style="color:#f2c230;">Q3 4:12</span>')
+    })
 })

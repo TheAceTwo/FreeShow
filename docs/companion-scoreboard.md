@@ -42,7 +42,16 @@ The scoreboard on air is used by default. Add `&scoreboard=Grayson` (a name or i
 | Hide the timeout banner | `/?action=scoreboard_timeout&state=false` |
 | Give a timeout back | `/?action=scoreboard_timeouts&side=home&direction=-1` |
 | **FINAL** on/off | `/?action=scoreboard_final` (puts the quarter back when turned off) |
+| **TOUCHDOWN** home / away | `/?action=scoreboard_touchdown&side=home` (press again while it's up to clear it) |
+| **Clear the touchdown** (very fast fade) | `/?action=scoreboard_touchdown_clear` |
+| Touchdown length | `/?action=scoreboard_touchdown&duration=6` (seconds on screen) |
 | Scorebug on / off / toggle | `/?action=scoreboard_show`, `/?action=scoreboard_hide`, `/?action=scoreboard_visibility` |
+| Ticker speed | `/?action=ticker_speed&value=120` (slow ≈ 70, fast ≈ 200) |
+| Ticker faster / slower | `/?action=ticker_speed&amount=20` (use `amount=-20` for slower) |
+| Ticker on / off / toggle | `/?action=ticker_show`, `/?action=ticker_hide`, `/?action=ticker_visibility` |
+| Ticker text size | `/?action=ticker_font&size=40` (or `amount=2` / `amount=-2` to step) |
+| Ticker font | `/?action=ticker_font&family=Arial` |
+| Ticker label box (SCORES) on / off / toggle | `/?action=ticker_label&state=true`, `state=false`, or no state to toggle |
 | New game (same teams) | `/?action=scoreboard_new_game&keepTeams=true` |
 | New game with saved teams | `/?action=scoreboard_new_game&home=Grayson&away=Buford` |
 
@@ -58,7 +67,7 @@ Any field can be changed by its name, too:
 ```json
 { "data": { "values": { "home_score": 14, "away_score": 7, "clock": "08:30", "clock_running": true,
   "quarter": "2 QTR", "down_and_distance": "3rd & 4", "possession": "home",
-  "flag": false, "timeout": "", "final": false, "showing": true, "home_name": "GRAYSON", "away_name": "BUFORD" } } }
+  "flag": false, "timeout": "", "final": false, "touchdown": "", "showing": true, "home_name": "GRAYSON", "away_name": "BUFORD" } } }
 ```
 
 In Companion, use a **GET** action on that path with *JSON Response Data Variable* set to a custom variable (e.g. `fs`).
@@ -70,5 +79,8 @@ value. Field names in `values` come from the scoreboard field names: `Home Score
 
 - **Flag, Timeout and Final** need adding once per scoreboard: Macros > *+ Add Flag / Timeout / Final*.
   The banners fade in and out. The fade time is under the buttons.
+- **Touchdown**: the TOUCHDOWN button turns into CLEAR TOUCHDOWN while the effect is up. Clear fades it out in 0.15s;
+  the normal end fades over 0.6s. The look is a normal overlay ("Touchdown - ..."), editable in the overlay editor.
+  On a Stream Deck, put the touchdown URL on a button and use the same button again to clear it.
 - **Crash recovery**: scores, clocks and the graphics on air are snapshotted about every second.
   If FreeShow crashes, they come back on the next start, and a running clock is moved on by the time it was down.

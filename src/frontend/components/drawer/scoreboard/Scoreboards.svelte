@@ -28,12 +28,13 @@
     import { addField, changeNumber, createScoreboard, deleteScoreboard, getNumberValue, getScoreboards, getTimerLength, getTimerText, isScoreboardShowing, isTimerRunning, moveField, removeField, renameField, resetScoreboard, setBackground, setFieldButtons, setFieldGroup, setFieldPresets, setNumber, setScoreboardOutput, setText, setTimerLength, setToggle, isToggleOn, timerAction, toggleScoreboard } from "./scoreboard"
 
     export let searchValue = ""
+    export let mode: "scoreboards" | "tickers" = "scoreboards"
 
     const imageFilter = { name: "Image", extensions: ["png", "webp", "jpg", "jpeg", "gif", "svg"] }
 
-    $: scoreboards = getScoreboards($overlays).filter((a) => searchValue.length < 2 || a.name.toLowerCase().includes(searchValue.toLowerCase()))
+    $: scoreboards = mode === "tickers" ? [] : getScoreboards($overlays).filter((a) => searchValue.length < 2 || a.name.toLowerCase().includes(searchValue.toLowerCase()))
 
-    $: tickers = getTickers($overlays).filter((a) => searchValue.length < 2 || a.name.toLowerCase().includes(searchValue.toLowerCase()))
+    $: tickers = mode !== "tickers" ? [] : getTickers($overlays).filter((a) => searchValue.length < 2 || a.name.toLowerCase().includes(searchValue.toLowerCase()))
 
     let activeId = ""
     $: if ((scoreboards.length || tickers.length) && !scoreboards.find((a) => a.id === activeId) && !tickers.find((a) => a.id === activeId)) activeId = scoreboards[0]?.id || tickers[0].id
@@ -287,13 +288,22 @@
         {/if}
     {:else}
         <Center faded>
-            <Icon id="game" size={3} white />
-            <p style="margin-top: 10px;"><T id="scoreboard.empty" /></p>
+            <Icon id={mode === "tickers" ? "scrolling" : "game"} size={3} white />
+            <p style="margin-top: 10px;">{#if mode === "tickers"}No tickers yet{:else}<T id="scoreboard.empty" />{/if}</p>
         </Center>
     {/if}
 </div>
 
 <FloatingInputs>
+    {#if mode === "tickers"}
+    <MaterialButton icon="scrolling" title="scoreboard.new_ticker_tip" on:click={newTicker}>
+        {#if !$labelsDisabled}<T id="scoreboard.ticker" />{/if}
+    </MaterialButton>
+    <div class="divider" />
+    <MaterialButton icon="image" title="scoreboard.new_ticker_image_tip" on:click={() => pickNewBackground("ticker")}>
+        {#if !$labelsDisabled}<T id="scoreboard.ticker_from_image" />{/if}
+    </MaterialButton>
+    {:else}
     <MaterialButton icon="add" title="scoreboard.new_tip" on:click={() => pickNewBackground("basic")}>
         {#if !$labelsDisabled}<T id="new.scoreboard" />{/if}
     </MaterialButton>
@@ -305,14 +315,7 @@
     <MaterialButton icon="game" title="scoreboard.new_basketball_tip" on:click={() => pickNewBackground("basketball")}>
         {#if !$labelsDisabled}<T id="scoreboard.basketball" />{/if}
     </MaterialButton>
-    <div class="divider" />
-    <MaterialButton icon="scrolling" title="scoreboard.new_ticker_tip" on:click={newTicker}>
-        {#if !$labelsDisabled}<T id="scoreboard.ticker" />{/if}
-    </MaterialButton>
-    <div class="divider" />
-    <MaterialButton icon="image" title="scoreboard.new_ticker_image_tip" on:click={() => pickNewBackground("ticker")}>
-        {#if !$labelsDisabled}<T id="scoreboard.ticker_from_image" />{/if}
-    </MaterialButton>
+    {/if}
 </FloatingInputs>
 
 <style>
@@ -331,6 +334,20 @@
     .tabs :global(button) {
         flex: 1;
         min-width: 120px;
+        position: relative;
+        /* centered text, and a clear line between each button */
+        justify-content: center !important;
+        border-right: 1px solid var(--primary-lighter) !important;
+    }
+    .tabs :global(button:last-child) {
+        border-right: none !important;
+    }
+    /* keep the live dot out of the way so the name stays centered */
+    .tabs .live {
+        position: absolute;
+        left: 14px;
+        top: 50%;
+        transform: translateY(-50%);
     }
 
     .live {

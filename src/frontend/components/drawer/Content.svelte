@@ -75,6 +75,8 @@
             <Variables {searchValue} />
         {:else if active === "scoreboards"}
             <Scoreboards {searchValue} />
+        {:else if active === "tickers"}
+            <Scoreboards {searchValue} mode="tickers" />
         {:else if active === "scenes"}
             <Scenes {searchValue} />
         {:else if active === "interactions"}

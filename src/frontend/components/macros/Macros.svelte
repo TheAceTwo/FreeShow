@@ -4,13 +4,36 @@
     import T from "../helpers/T.svelte"
     import Center from "../system/Center.svelte"
     import { getScoreboards, isScoreboardShowing, toggleScoreboard } from "../drawer/scoreboard/scoreboard"
-    import { getTickerFeed, getTickers, setTickerFeed } from "../drawer/scoreboard/ticker"
+    import { getTickerFeed, getTickers, getTickerSpeed, setTickerFeed, setTickerSpeed } from "../drawer/scoreboard/ticker"
     import MacroScoreboard from "./MacroScoreboard.svelte"
     import MacroName from "./MacroName.svelte"
 
     // live game page: every scoreboard and ticker with its controls, no setup/editing
     $: scoreboards = getScoreboards($overlays)
     $: tickers = getTickers($overlays)
+
+    const SPEED_PRESETS = [
+        { label: "Slow", value: 70 },
+        { label: "Normal", value: 120 },
+        { label: "Fast", value: 200 }
+    ]
+
+    // click the speed to type it
+    let editingSpeed = ""
+    function speedKeydown(e: KeyboardEvent) {
+        e.stopPropagation()
+        if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur()
+        else if (e.key === "Escape") editingSpeed = ""
+    }
+    function commitSpeed(tickerId: string, value: string) {
+        if (editingSpeed !== tickerId) return
+        editingSpeed = ""
+        if (value.trim() !== "" && !isNaN(Number(value))) setTickerSpeed(tickerId, Number(value))
+    }
+    function focus(node: HTMLInputElement) {
+        node.focus()
+        node.select()
+    }
 
     // sponsor text is saved when leaving the box (or pressing Enter)
     function sponsorKeydown(e: KeyboardEvent) {
@@ -42,6 +65,20 @@
                                 <Icon id={showing ? "hide" : "play"} size={1.3} white />
                                 <T id={showing ? "scoreboard.hide" : "scoreboard.show"} />
                             </button>
+                        </div>
+                        {@const speed = getTickerSpeed(ticker) || 120}
+                        <div class="speed" title="Scroll speed in pixels per second">
+                            <span class="label">Speed</span>
+                            <button on:click={() => setTickerSpeed(ticker.id, speed - 10)}>−</button>
+                            {#if editingSpeed === ticker.id}
+                                <input type="text" inputmode="numeric" value={speed} use:focus on:keydown={speedKeydown} on:blur={(e) => commitSpeed(ticker.id, e.currentTarget.value)} />
+                            {:else}
+                                <button class="speedValue" title="Click to type a speed" on:click={() => (editingSpeed = ticker.id)}>{speed} px/s</button>
+                            {/if}
+                            <button on:click={() => setTickerSpeed(ticker.id, speed + 10)}>+</button>
+                            {#each SPEED_PRESETS as preset}
+                                <button class="preset" class:on={speed === preset.value} on:click={() => setTickerSpeed(ticker.id, preset.value)}>{preset.label}</button>
+                            {/each}
                         </div>
                         {#if feed?.url}
                             <div class="feedOptions">
@@ -118,6 +155,52 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    .speed {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 10px;
+    }
+    .speed .label {
+        font-size: 0.9em;
+        opacity: 0.85;
+        margin-inline-end: 4px;
+    }
+    .speed button,
+    .speed input {
+        height: 36px;
+        min-width: 38px;
+        padding: 0 10px;
+        font-family: inherit;
+        font-size: 1em;
+        font-weight: bold;
+        color: var(--text);
+        background-color: var(--primary-darkest);
+        border: 2px solid transparent;
+        border-radius: 6px;
+        cursor: pointer;
+    }
+    .speed button:hover {
+        background-color: var(--hover);
+    }
+    .speed .speedValue,
+    .speed input {
+        width: 100px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        cursor: text;
+    }
+    .speed input {
+        border-color: var(--secondary);
+        outline: none;
+    }
+    .speed .preset {
+        font-weight: normal;
+    }
+    .speed .preset.on {
+        border-color: var(--secondary);
     }
 
     .feedOptions {

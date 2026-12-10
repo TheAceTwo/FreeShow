@@ -9,7 +9,9 @@ import { activeTimers, timers, variables } from "../../stores"
 import { addGameStates, adjustClock, callTimeout, removeGameStates, setStateFade, findFieldByName, findRole, findScoreboard, getSideTeamName, getTimeoutSide, hideTimeout, isFinal, isFlagOn, parseClockText, setClock, setFinal, setFlag, setPossession, stepPreset, type Side } from "../drawer/scoreboard/gameControl"
 import { changeNumber, getNumberValue, getTimerSeconds, getTimerText, isScoreboardShowing, isTimerRunning, isToggleOn, setNumber, setText, setToggle, timerAction, toggleScoreboard, type ScoreboardOverlay } from "../drawer/scoreboard/scoreboard"
 import { undoLastChange } from "../macros/macroHistory"
+import { getTickerFont, getTickers, getTickerSpeed, isTickerLabelVisible, setTickerFont, setTickerLabelVisible, setTickerSpeed } from "../drawer/scoreboard/ticker"
 import { newGame } from "../drawer/scoreboard/gameSetup"
+import { clearTouchdown, getTouchdownEffect, rebuildTouchdownEffect, setTouchdownDuration, touchdownActive, triggerTouchdown } from "../drawer/scoreboard/touchdown"
 
 type Data = { [key: string]: any }
 type Result = { ok: boolean; error?: string; [key: string]: any }
@@ -159,6 +161,37 @@ export function scoreboardFinal(data: Data) {
     return withScoreboard(data, (scoreboard) => setFinal(scoreboard.id, getState(data.state)))
 }
 
+// TOUCHDOWN
+
+/** { side } plays the touchdown effect (pressing again while it's up clears it), { state: false } clears it fast, { duration } sets its seconds */
+export function scoreboardTouchdown(data: Data) {
+    return withScoreboard(data, (scoreboard) => {
+        // lay the effect over the scorebug again (replaces edits made in the editor)
+        if (getState(data.rebuild) === true) {
+            rebuildTouchdownEffect(scoreboard.id)
+            return
+        }
+        const duration = num(data.duration)
+        if (duration !== null) setTouchdownDuration(scoreboard.id, duration)
+
+        const effectId = getTouchdownEffect(scoreboard.id)?.id || ""
+        const active = !!effectId && !!get(touchdownActive)[effectId]
+        const state = getState(data.state)
+        const side = getSide(data.side)
+        // like the Macros button: pressing while it's up clears it ("state": true always plays it)
+        if (state === false || (state === null && active && duration === null)) return clearTouchdown(scoreboard.id)
+        if (!side) {
+            if (duration !== null) return
+            return fail('Give the side that scored: "side": "home" or "away"')
+        }
+        triggerTouchdown(scoreboard.id, side)
+    })
+}
+
+export function scoreboardTouchdownClear(data: Data) {
+    return withScoreboard(data, (scoreboard) => clearTouchdown(scoreboard.id))
+}
+
 // SHOW / HIDE
 
 export function scoreboardVisibility(data: Data, forced: boolean | null = null) {
@@ -181,6 +214,34 @@ export function scoreboardUndo(data: Data) {
 
 export function scoreboardNewGame(data: Data) {
     return withScoreboard(data, (scoreboard) => newGame(scoreboard.id, { home: data.home, away: data.away, keepTeams: getState(data.keepTeams) === true }))
+}
+
+// TICKER
+
+/** ticker by id or name; with nothing given: the one on screen, else the first one */
+function findTicker(ref = "") {
+    const list = getTickers()
+    const wanted = String(ref || "").trim().toLowerCase()
+    if (wanted) return list.find((a) => a.id === ref) || list.find((a) => a.name.toLowerCase() === wanted) || list.find((a) => a.name.toLowerCase().includes(wanted)) || null
+    return list.find((a) => isScoreboardShowing(a.id)) || list[0] || null
+}
+
+/** scroll speed in pixels per second: { value: 120 } or { amount: 10 / -10 }, optional { ticker: name/id } */
+export function tickerSpeed(data: Data): Result {
+    const ticker = findTicker(data.ticker || data.id || "")
+    if (!ticker) return fail(data.ticker ? `Ticker not found: ${data.ticker}` : "No tickers")
+    const value = num(data.value)
+    const current = getTickerSpeed(ticker) || 120
+    const speed = value !== null ? value : current + (num(data.amount) ?? 10)
+    setTickerSpeed(ticker.id, speed)
+    return { ok: true, id: ticker.id, name: ticker.name, speed: Math.max(10, Math.min(1000, speed)) }
+}
+
+export function tickerVisibility(data: Data, forced: boolean | null = null): Result {
+    const ticker = findTicker(data.ticker || data.id || "")
+    if (!ticker) return fail(data.ticker ? `Ticker not found: ${data.ticker}` : "No tickers")
+    toggleScoreboard(ticker.id, forced ?? getState(data.state))
+    return { ok: true }
 }
 
 // SETUP (MCP connector)
@@ -238,8 +299,36 @@ export function getScoreboard(data: Data = {}): Result {
     values.timeout = getTimeoutSide(scoreboard, currentVariables)
     values.final = isFinal(scoreboard, currentVariables)
     values.showing = isScoreboardShowing(scoreboard.id)
+    const touchdownId = getTouchdownEffect(scoreboard.id)?.id || ""
+    values.touchdown = (touchdownId && get(touchdownActive)[touchdownId]) || ""
     values.home_name = getSideTeamName(scoreboard, "home")
     values.away_name = getSideTeamName(scoreboard, "away")
 
     return { ok: true, id: scoreboard.id, name: scoreboard.name, values }
+}
+
+/** ticker font: { family: "Arial" } and/or { size: 40 } or { amount: 2 / -2 }, optional { ticker: name/id } */
+export function tickerFont(data: Data): Result {
+    const ticker = findTicker(data.ticker || data.id || "")
+    if (!ticker) return fail(data.ticker ? `Ticker not found: ${data.ticker}` : "No tickers")
+    const current = getTickerFont(ticker)
+    const changes: { family?: string; size?: number } = {}
+    if (typeof data.family === "string") changes.family = data.family
+    const size = num(data.size)
+    const amount = num(data.amount)
+    if (size !== null) changes.size = size
+    else if (amount !== null) changes.size = (current.size || 32) + amount
+    if (!Object.keys(changes).length) return fail('Give "family" and/or "size" (or "amount")')
+    setTickerFont(ticker.id, changes)
+    return { ok: true, id: ticker.id, name: ticker.name, ...current, ...changes }
+}
+
+/** ticker label box (e.g. SCORES) on/off: { state: true/false } (no state toggles), optional { ticker: name/id } */
+export async function tickerLabel(data: Data): Promise<Result> {
+    const ticker = findTicker(data.ticker || data.id || "")
+    if (!ticker) return fail(data.ticker ? `Ticker not found: ${data.ticker}` : "No tickers")
+    const state = getState(data.state)
+    const visible = state ?? !isTickerLabelVisible(ticker)
+    await setTickerLabelVisible(ticker.id, visible)
+    return { ok: true, id: ticker.id, name: ticker.name, labelVisible: visible }
 }

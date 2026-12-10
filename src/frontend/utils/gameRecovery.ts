@@ -5,6 +5,7 @@
 
 import { get } from "svelte/store"
 import { getScoreboards } from "../components/drawer/scoreboard/scoreboard"
+import { resetTouchdownsOnStart } from "../components/drawer/scoreboard/touchdown"
 import { setOutput } from "../components/helpers/output"
 import { activeTimers, outputs, overlays, timers, variables } from "../stores"
 import { newToast } from "./common"
@@ -46,7 +47,9 @@ function takeSnapshot(clean: boolean): Snapshot {
         if (timerIds.includes(timer.id) && typeof timer.currentTime === "number") snapshot.timers.push({ id: timer.id, currentTime: timer.currentTime, paused: !!timer.paused })
     })
     Object.entries(get(outputs)).forEach(([id, output]) => {
-        if (output?.enabled && !output.stageOutput && output.out?.overlays?.length) snapshot.outputs[id] = [...output.out.overlays]
+        // a touchdown effect is a moment, not something to bring back
+        const live = (output?.out?.overlays || []).filter((overlayId) => !get(overlays)[overlayId]?.touchdown)
+        if (output?.enabled && !output.stageOutput && live.length) snapshot.outputs[id] = live
     })
     return snapshot
 }
@@ -137,6 +140,9 @@ export function startGameRecovery() {
         const crashed = !snapshot.clean
         if (crashed || reloaded) restore(snapshot, crashed && !reloaded)
     }
+
+    // a touchdown effect still on air after a reload would be stuck (its timer is gone)
+    setTimeout(resetTouchdownsOnStart, 2500)
 
     // the snapshot is "not clean" while running, so a crash leaves it like that
     let pending: ReturnType<typeof setTimeout> | null = null

@@ -110,6 +110,7 @@ export interface Slide {
 export interface Item {
     id?: string
     linkId?: string // used to link items that were created with "Copy to all slides"
+    tickerCover?: boolean // covers the label area of a ticker image while its label is hidden
     lines?: Line[]
     list?: List
     textFit?: AutosizeTypes // auto size text fix option (default: shrinkToFit)
@@ -553,6 +554,16 @@ export interface Overlay {
     placeUnderSlide?: boolean
     displayDuration?: number
     scoreboard?: ScoreboardData // set when this overlay is a scoreboard
+    touchdown?: TouchdownData // set when this overlay is a scoreboard's touchdown effect
+    tickerLabelHidden?: { label: Item; crawlStyle: string } // a ticker whose label box is turned off (the label is kept here so it can come back)
+}
+
+export interface TouchdownData {
+    scoreboardId: string
+    duration: number // seconds on screen before it fades out
+    sideVariable: string // "home" / "away"
+    stateVariable: string // "on" / "out"
+    fadeVariable: string // fade out time in ms (short for a quick clear)
 }
 
 // SCOREBOARD

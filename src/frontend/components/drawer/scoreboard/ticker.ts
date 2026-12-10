@@ -4,22 +4,20 @@ import type { Item, Line, Overlay } from "../../../../types/Show"
 import { overlays, special } from "../../../stores"
 import { translateText } from "../../../utils/language"
 import { getVariableNameId } from "../../helpers/showActions"
+import { encodeFilePath } from "../../helpers/media"
+import type { FeedStyle } from "../../../utils/rss"
 import { getCanvasSize, getImageSize, hideScoreboard } from "./scoreboard"
 
 // A ticker (score crawler) is an overlay with a scrolling text item showing a feed ({rss_name}).
 // Any overlay like that is listed as a ticker, so tickers made in the overlay editor or through the API show up too.
 
 export type TickerOverlay = Overlay & { id: string }
-export interface TickerFeed {
+export interface TickerFeed extends FeedStyle {
     name: string
     url: string
     updateInterval?: string // minutes
     count?: number
     divider?: string
-    styleFinals?: boolean // score feeds: FINAL badge, winner bright, loser dimmed
-    segments?: boolean // score feeds: group by class (7A, 6A...) with header cards
-    sponsor?: string // sponsor card at the start of the crawl
-    accentColor?: string
 }
 
 const FEED_TOKEN = /\{rss_([^}]+)\}/
@@ -32,7 +30,7 @@ function itemText(item: Item) {
 }
 
 /** the scrolling item that shows the feed */
-function getCrawlItem(overlay: Overlay) {
+export function getCrawlItem(overlay: Overlay) {
     return overlay.items.find((item) => item.scrolling && item.scrolling.type !== "none" && FEED_TOKEN.test(itemText(item)))
 }
 
@@ -40,6 +38,10 @@ function getCrawlItem(overlay: Overlay) {
 function getLabelItem(overlay: Overlay) {
     const crawl = getCrawlItem(overlay)
     return overlay.items.find((item) => item !== crawl && (item.type || "text") === "text" && !item.scrolling && itemText(item).trim() && !itemText(item).includes("{"))
+}
+
+export function isCrawlItem(item: Item | null | undefined) {
+    return !!item && !!item.scrolling && item.scrolling.type !== "none" && FEED_TOKEN.test(itemText(item))
 }
 
 export function isTicker(overlay: Overlay | undefined) {
@@ -103,13 +105,133 @@ export function setTickerSpeed(overlayId: string, pixelsPerSecond: number) {
     })
 }
 
+// FONT
+
+function getStyleValue(style: string, key: string) {
+    return style.match(new RegExp(`(?:^|;)\\s*${key}\\s*:\\s*([^;]*)`))?.[1]?.trim() || ""
+}
+function setStyleValue(style: string, key: string, value: string) {
+    const cleaned = style.replace(new RegExp(`(^|;)\\s*${key}\\s*:[^;]*;?`, "g"), "$1")
+    return value ? `${key}:${value};${cleaned}` : cleaned
+}
+
+/** the font of the scrolling text (family without quotes, size in px) */
+export function getTickerFont(overlay: Overlay) {
+    const style = getCrawlItem(overlay)?.lines?.[0]?.text?.[0]?.style || ""
+    return { family: getStyleValue(style, "font-family").replace(/^['"]|['"]$/g, ""), size: parseFloat(getStyleValue(style, "font-size")) || 0 }
+}
+export function setTickerFont(overlayId: string, changes: { family?: string; size?: number }) {
+    updateTicker(overlayId, (overlay) => {
+        const crawl = getCrawlItem(overlay)
+        crawl?.lines?.forEach((line) =>
+            line.text?.forEach((text) => {
+                let style = text.style || ""
+                if (changes.family !== undefined) style = setStyleValue(style, "font-family", changes.family ? `'${changes.family.replace(/['";]/g, "")}'` : "")
+                if (changes.size !== undefined) style = setFontSize(style, Math.min(300, Number(changes.size) || 32))
+                text.style = style
+            })
+        )
+    })
+}
+
+// LABEL BOX
+
+function parseBox(style = ""): Box {
+    const value = (key: string) => parseFloat(getStyleValue(style, key)) || 0
+    return { x: value("left"), y: value("top"), width: value("width"), height: value("height") }
+}
+
+/** the color of a ticker image at a point on the output (used to paint over its label area) */
+async function sampleImageColor(media: Item, x: number, y: number): Promise<string> {
+    const box = parseBox(media.style)
+    return new Promise((resolve) => {
+        const img = new Image()
+        img.onload = () => {
+            try {
+                const canvas = document.createElement("canvas")
+                canvas.width = canvas.height = 1
+                const ctx = canvas.getContext("2d")!
+                const sx = ((x - box.x) / (box.width || 1)) * img.naturalWidth
+                const sy = ((y - box.y) / (box.height || 1)) * img.naturalHeight
+                ctx.drawImage(img, sx, sy, 1, 1, 0, 0, 1, 1)
+                const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+                resolve(`rgb(${r},${g},${b})`)
+            } catch {
+                resolve("#000000")
+            }
+        }
+        img.onerror = () => resolve("#000000")
+        img.src = encodeFilePath(media.src || "")
+    })
+}
+
+export function isTickerLabelVisible(overlay: Overlay) {
+    return !overlay.tickerLabelHidden
+}
+
+/** turn the label box (e.g. "SCORES") on or off; when off, the scrolling text uses its space */
+export async function setTickerLabelVisible(overlayId: string, visible: boolean) {
+    const overlay = get(overlays)[overlayId]
+    if (!isTicker(overlay) || visible === isTickerLabelVisible(overlay)) return
+
+    if (visible) {
+        updateTicker(overlayId, (a) => {
+            const hidden = a.tickerLabelHidden!
+            a.items = a.items.filter((item) => !item.tickerCover)
+            a.items.push(hidden.label)
+            const crawl = getCrawlItem(a)
+            if (crawl) crawl.style = hidden.crawlStyle
+            delete a.tickerLabelHidden
+        })
+        return
+    }
+
+    const label = getLabelItem(overlay)
+    const crawl = getCrawlItem(overlay)
+    if (!label || !crawl) return
+
+    const labelBox = parseBox(label.style)
+    const crawlBox = parseBox(crawl.style)
+    const media = getMediaItem(overlay)
+    // a label drawn on a ticker image sits on a box in the image, so paint over it with the bar color
+    const color = media ? await sampleImageColor(media, crawlBox.x + crawlBox.width / 2, crawlBox.y + crawlBox.height / 2) : ""
+
+    updateTicker(overlayId, (a) => {
+        const item = getLabelItem(a)
+        const scroll = getCrawlItem(a)
+        if (!item || !scroll) return
+        a.tickerLabelHidden = { label: item, crawlStyle: scroll.style }
+        a.items = a.items.filter((i) => i !== item)
+
+        if (color) {
+            // a little wider than the label, toward the scrolling text, to also hide a divider line drawn between them
+            const labelOnRight = labelBox.x >= crawlBox.x + crawlBox.width / 2
+            const coverBox = { ...labelBox, x: labelOnRight ? labelBox.x - 8 : labelBox.x, width: labelBox.width + 8 }
+            const cover: Item = { type: "text", tickerCover: true, style: `${boxStyle(coverBox)}background:${color};`, align: "", lines: [textLine("", "")] }
+            a.items.splice(a.items.indexOf(scroll), 0, cover) // behind the scrolling text
+        }
+
+        // stretch the scrolling text over the label's space
+        const gap = 10
+        let { x, width } = crawlBox
+        if (labelBox.x >= crawlBox.x + crawlBox.width / 2) width = labelBox.x + labelBox.width - gap - x
+        else {
+            const right = x + width
+            x = labelBox.x + gap
+            width = right - x
+        }
+        scroll.style = scroll.style.replace(/left:[^;]*;?/, "").replace(/width:[^;]*;?/, "") + `left:${Math.round(x)}px;width:${Math.round(width)}px;`
+    })
+}
+
 export function getTickerLabel(overlay: Overlay) {
+    if (overlay.tickerLabelHidden) return itemText(overlay.tickerLabelHidden.label)
     const label = getLabelItem(overlay)
     return label ? itemText(label) : ""
 }
 export function setTickerLabel(overlayId: string, label: string) {
     updateTicker(overlayId, (overlay) => {
-        const item = getLabelItem(overlay)
+        const item = overlay.tickerLabelHidden?.label || getLabelItem(overlay)
         const text = item?.lines?.[0]?.text?.[0]
         if (!item || !text) return
         text.value = label

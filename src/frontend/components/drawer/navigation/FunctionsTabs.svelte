@@ -93,7 +93,7 @@
                   ]
               ]),
 
-        ...(variablesAccess.global === "none" ? [] : [[{ id: "scoreboards", label: "tabs.scoreboards", icon: "game" }]]),
+        ...(variablesAccess.global === "none" ? [] : [[{ id: "scoreboards", label: "tabs.scoreboards", icon: "game" }], [{ id: "tickers", label: "tabs.tickers", icon: "scrolling" }]]),
 
         ...(scenesAccess.global === "none" ? [] : [[{ id: "scenes", label: "tabs.scenes", icon: "scene" }]]),
 

@@ -94,7 +94,7 @@ import {
 import { outputAdd, outputIdentifyScreens, outputList, outputSetBounds, outputSetScreen, outputUpdate, styleCreate, styleUpdate } from "./apiOutputs"
 import { designCreate, designCreateScoreboard, designCreateShow, designCreateTicker, designScoreboardAddField, designDelete, designGet, designGetShow, designList, designPreview, designSave, designSetFeed, designSetSlide, designUpdate } from "./apiDesign"
 import { oscToAPI } from "./apiOSC"
-import { designScoreboardStates, getScoreboard, scoreboardClock, scoreboardDown, scoreboardFinal, scoreboardFlag, scoreboardNewGame, scoreboardNumber, scoreboardPossession, scoreboardPreset, scoreboardQuarter, scoreboardScore, scoreboardText, scoreboardTimeout, scoreboardTimeouts, scoreboardToggle, scoreboardUndo, scoreboardVisibility } from "./apiScoreboard"
+import { designScoreboardStates, getScoreboard, scoreboardTouchdown, scoreboardTouchdownClear, tickerFont, tickerLabel, tickerSpeed, tickerVisibility, scoreboardClock, scoreboardDown, scoreboardFinal, scoreboardFlag, scoreboardNewGame, scoreboardNumber, scoreboardPossession, scoreboardPreset, scoreboardQuarter, scoreboardScore, scoreboardText, scoreboardTimeout, scoreboardTimeouts, scoreboardToggle, scoreboardUndo, scoreboardVisibility } from "./apiScoreboard"
 import { emitData } from "./emitters"
 import { sendRestCommandSync } from "./rest"
 
@@ -460,12 +460,20 @@ export const API_ACTIONS = {
     scoreboard_flag: (data: any) => scoreboardFlag(data),
     scoreboard_timeout: (data: any) => scoreboardTimeout(data),
     scoreboard_final: (data: any) => scoreboardFinal(data),
+    scoreboard_touchdown: (data: any) => scoreboardTouchdown(data),
+    scoreboard_touchdown_clear: (data: any) => scoreboardTouchdownClear(data),
     scoreboard_show: (data: any) => scoreboardVisibility(data, true),
     scoreboard_hide: (data: any) => scoreboardVisibility(data, false),
     scoreboard_visibility: (data: any) => scoreboardVisibility(data),
     scoreboard_undo: (data: any) => scoreboardUndo(data),
     scoreboard_new_game: (data: any) => scoreboardNewGame(data),
     get_scoreboard: (data: any) => getScoreboard(data),
+    ticker_speed: (data: any) => tickerSpeed(data),
+    ticker_font: (data: any) => tickerFont(data),
+    ticker_label: (data: any) => tickerLabel(data),
+    ticker_show: (data: any) => tickerVisibility(data, true),
+    ticker_hide: (data: any) => tickerVisibility(data, false),
+    ticker_visibility: (data: any) => tickerVisibility(data),
     design_scoreboard_states: (data: any) => designScoreboardStates(data),
 
     design_list: () => designList(),

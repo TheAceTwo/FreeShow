@@ -23,6 +23,8 @@
     import SlideFilters from "./tools/SlideFilters.svelte"
     import SlideStyle from "./tools/SlideStyle.svelte"
     import TemplateStyle from "./tools/TemplateStyle.svelte"
+    import TickerStyle from "./tools/TickerStyle.svelte"
+    import { isCrawlItem } from "../drawer/scoreboard/ticker"
     import { itemBoxes } from "./values/boxes"
 
     let tabs: TabsObj = {
@@ -417,6 +419,9 @@
         {#if active === "text"}
             <div class="content">
                 {#if item}
+                    {#if $activeEdit.type === "overlay" && isCrawlItem(item)}
+                        <TickerStyle overlayId={activeId} />
+                    {/if}
                     {#key item.type || "text"}
                         <BoxStyle id={item?.type || "text"} bind:allSlideItems bind:item {customLocalFonts} />
                     {/key}

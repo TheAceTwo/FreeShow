@@ -9,6 +9,10 @@
     import MacroName from "./MacroName.svelte"
     import MacroGameStates from "./MacroGameStates.svelte"
     import MacroNewGame from "./MacroNewGame.svelte"
+    import MacroTouchdown from "./MacroTouchdown.svelte"
+    import { findRole } from "../drawer/scoreboard/gameControl"
+    import { getTouchdownEffect } from "../drawer/scoreboard/touchdown"
+    import { overlays } from "../../stores"
     import { onMount } from "svelte"
     import { selectedMacroBox, undoLastChange } from "./macroHistory"
 
@@ -196,6 +200,11 @@
     {/if}
 
     <MacroGameStates {scoreboard} />
+
+    <!-- football scoreboards (they have a down & distance) -->
+    {#if findRole(scoreboard, "down") || getTouchdownEffect(scoreboard.id, $overlays)}
+        <MacroTouchdown {scoreboard} />
+    {/if}
 
     <div class="groups">
         {#each groups as group (group.fields[0].field.id)}
